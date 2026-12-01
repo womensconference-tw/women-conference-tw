@@ -76,6 +76,39 @@ function taipei(offset: number): string {
   return toTaipeiDateTimeInput(new Date(Date.now() + offset).toISOString());
 }
 
+/**
+ * 午餐照片複製清單沒有固定順序。這個客戶端把指定的來源路徑排到最前面，
+ * 後面還留著其他照片，才能確定「第一張失敗就停」時後面的照片不會被拷。
+ */
+function missingPhotoFirst(client: SupabaseClient, sourcePath: string): SupabaseClient {
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop !== "rpc") {
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (fn: string, args: Record<string, unknown>) => {
+        const query = target.rpc(fn, args);
+        if (fn !== "lunch_photo_copy_plan") return query;
+        return {
+          then(onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) {
+            return Promise.resolve(query)
+              .then((result: { data: { source_path: string }[] | null; error: { message: string } | null }) => {
+                if (result.error) return result;
+                const rows = result.data ?? [];
+                const failed = rows.filter((row) => row.source_path === sourcePath);
+                const rest = rows.filter((row) => row.source_path !== sourcePath);
+                if (failed.length !== 1 || rest.length === 0) throw new Error("複製清單無法把失敗的照片排在前面");
+                return { ...result, data: [...failed, ...rest] };
+              })
+              .then(onFulfilled, onRejected);
+          },
+        };
+      };
+    },
+  }) as SupabaseClient;
+}
+
 async function copied(client = headAdmin) {
   const result = await copyConference(client, { sourceConferenceId: sourceId, year: "2100", conferenceDate: "2100-05-15" });
   if (!result.ok) throw new Error(`複製失敗：${result.error}`);
@@ -553,7 +586,11 @@ describe("複製去年建立新年度", () => {
     if (!kept.ok || !kept.path || !dropped.ok || !dropped.path) throw new Error("上傳失敗");
     must(await admin.storage.from("lunch-photos").remove([dropped.path]));
 
-    const result = await copyConference(headAdmin, { sourceConferenceId: sourceId, year: "2100", conferenceDate: "2100-05-15" });
+    const result = await copyConference(missingPhotoFirst(headAdmin, dropped.path), {
+      sourceConferenceId: sourceId,
+      year: "2100",
+      conferenceDate: "2100-05-15",
+    });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
