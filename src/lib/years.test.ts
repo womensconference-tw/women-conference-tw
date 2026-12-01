@@ -536,6 +536,72 @@ describe("複製去年建立新年度", () => {
     expect((await replaceLunchPhoto(headAdmin, copy.id, replaced)).ok).toBe(true);
     expect(await bytes(uploaded.path)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   });
+
+  it("一張午餐照片拷不過時，其餘照樣拷，失敗的那張沒有路徑，年度仍然建立", async () => {
+    const venue = must(
+      await admin.from("venues").insert({ conference_id: sourceId, region: "north", name_zh: "台北金華教堂" }).select("id").single(),
+    ).id;
+    const keptLunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "素食便當" }).select("id").single(),
+    ).id;
+    const droppedLunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "葷食便當" }).select("id").single(),
+    ).id;
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+    const kept = await replaceLunchPhoto(headAdmin, keptLunch, png);
+    const dropped = await replaceLunchPhoto(headAdmin, droppedLunch, png);
+    if (!kept.ok || !kept.path || !dropped.ok || !dropped.path) throw new Error("上傳失敗");
+    must(await admin.storage.from("lunch-photos").remove([dropped.path]));
+
+    const result = await copyConference(headAdmin, { sourceConferenceId: sourceId, year: "2100", conferenceDate: "2100-05-15" });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const rows = must(
+      await admin.from("lunch_options").select("name_zh, photo_path").eq("conference_id", result.conferenceId),
+    );
+    const keptCopy = rows.find((row) => row.name_zh === "素食便當");
+    const droppedCopy = rows.find((row) => row.name_zh === "葷食便當");
+    expect(droppedCopy?.photo_path).toBeNull();
+    expect(keptCopy?.photo_path).toMatch(new RegExp(`^${result.conferenceId}/`));
+    const file = must(await admin.storage.from("lunch-photos").download(keptCopy!.photo_path!));
+    if (!file) throw new Error("下載不到午餐照片");
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const original = must(await admin.storage.from("lunch-photos").download(kept.path));
+    if (!original) throw new Error("下載不到去年的午餐照片");
+    expect(new Uint8Array(await original.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  });
+
+  it("讀不到午餐照片複製清單時，新年度的照片路徑都清掉，年度仍然建立", async () => {
+    const venue = must(
+      await admin.from("venues").insert({ conference_id: sourceId, region: "north", name_zh: "台北金華教堂" }).select("id").single(),
+    ).id;
+    const lunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "素食便當" }).select("id").single(),
+    ).id;
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+    const uploaded = await replaceLunchPhoto(headAdmin, lunch, png);
+    if (!uploaded.ok || !uploaded.path) throw new Error("上傳失敗");
+
+    const db = databaseClient();
+    try {
+      await db`revoke execute on function public.lunch_photo_copy_plan(uuid) from authenticated`;
+      const result = await copyConference(headAdmin, { sourceConferenceId: sourceId, year: "2100", conferenceDate: "2100-05-15" });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const copy = must(
+        await admin.from("lunch_options").select("photo_path").eq("conference_id", result.conferenceId).eq("name_zh", "素食便當").single(),
+      );
+      expect(copy.photo_path).toBeNull();
+      const original = must(await admin.storage.from("lunch-photos").download(uploaded.path));
+      if (!original) throw new Error("下載不到去年的午餐照片");
+      expect(new Uint8Array(await original.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    } finally {
+      await db`grant execute on function public.lunch_photo_copy_plan(uuid) to authenticated`;
+      await db.end();
+    }
+  });
 });
 
 describe("建立第一個年度", () => {

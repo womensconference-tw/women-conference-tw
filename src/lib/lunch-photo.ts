@@ -76,7 +76,8 @@ export async function removeLunchPhoto(supabase: SupabaseClient, lunchId: string
 
 /**
  * 把新年度午餐照片的檔案從去年拷過去。
- * 年度列已經建立；某張沒拷成時清掉那份午餐的路徑，避免報名表顯示破圖。
+ * 年度列已經建立。沒拷成的那幾張清掉路徑，已經拷成的留下，避免報名表顯示破圖。
+ * 清單本身讀不到時一張都還沒拷，新年度預寫的路徑全部清掉。
  */
 export async function copyLunchPhotos(
   supabase: SupabaseClient,
@@ -85,18 +86,30 @@ export async function copyLunchPhotos(
   const plan = await supabase.rpc("lunch_photo_copy_plan", { p_new_conference_id: newConferenceId });
   if (plan.error) {
     console.error("讀取午餐照片複製清單失敗", plan.error);
+    await clearConferencePhotoPaths(supabase, newConferenceId);
     return { ok: false, error: "unavailable" };
   }
 
+  let failed = false;
   for (const row of plan.data ?? []) {
     const copied = await supabase.storage.from(LUNCH_PHOTO_BUCKET).copy(row.source_path, row.dest_path);
     if (!copied.error) continue;
+    failed = true;
     console.error("複製午餐照片失敗", copied.error);
     const cleared = await supabase.from("lunch_options").update({ photo_path: null }).eq("photo_path", row.dest_path);
     if (cleared.error) console.error("清掉沒拷成的午餐照片路徑失敗", cleared.error);
-    return { ok: false, error: "unavailable" };
   }
-  return { ok: true };
+  return failed ? { ok: false, error: "unavailable" } : { ok: true };
+}
+
+/** 新年度一張都還沒拷成時，把 copy_conference 預寫的照片路徑清掉。 */
+async function clearConferencePhotoPaths(supabase: SupabaseClient, conferenceId: string) {
+  const cleared = await supabase
+    .from("lunch_options")
+    .update({ photo_path: null })
+    .eq("conference_id", conferenceId)
+    .not("photo_path", "is", null);
+  if (cleared.error) console.error("清掉沒拷成的午餐照片路徑失敗", cleared.error);
 }
 
 /** 刪除午餐或場地時，一併刪掉已經不用的照片檔。刪不到只記下來，不把已經完成的刪除改成失敗。 */
