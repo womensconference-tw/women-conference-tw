@@ -1,11 +1,12 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { removeStoredLunchPhotos } from "./lunch-photo";
 import { trimBlank, UUID_PATTERN } from "./registration";
 import { REGIONS, type Region } from "./staff";
 
 /*
  * 後台編輯目前年度的場地、場次、課程、成對課程與午餐（#22）。午后動態就是某個場地下午的一個場次（#65）。
  * 只有總管理員能寫入，由資料庫的權限規則強制（ADR 0004）；這裡先確認一次，好在畫面上說明。
- * 報名開放後不能新增、刪除、換時段，有人選過的選項不能刪除，都由資料庫擋下，這裡把錯誤轉成代碼。
+ * 報名開放後不能新增、刪除、換時段；午餐照片仍可更換或拿掉。有人選過的選項不能刪除，都由資料庫擋下，這裡把錯誤轉成代碼。
  */
 
 /** 可以新增、修改、刪除的項目：場地、場次、課程、午餐。 */
@@ -158,9 +159,27 @@ export async function deleteItem(supabase: SupabaseClient, kind: ItemKind, id: s
   const admin = await ensureAdmin(supabase);
   if (admin) return admin;
 
+  const photos = await lunchPhotosOf(supabase, kind, id);
+  if (!photos.ok) return photos;
+
   const { data, error } = await supabase.from(ITEMS[kind].table).delete().eq("id", id).select("id");
   if (error) return failure(error);
-  return data.length === 0 ? { ok: false, error: "not_found" } : { ok: true };
+  if (data.length === 0) return { ok: false, error: "not_found" };
+  await removeStoredLunchPhotos(supabase, photos.paths);
+  return { ok: true };
+}
+
+/** 刪除前先記下午餐照片的路徑。場地連同它的午餐一起刪，照片也要一起清。 */
+async function lunchPhotosOf(
+  supabase: SupabaseClient,
+  kind: ItemKind,
+  id: string,
+): Promise<{ ok: true; paths: string[] } | { ok: false; error: ProgrammeError }> {
+  if (kind !== "lunch" && kind !== "venue") return { ok: true, paths: [] };
+  const query = supabase.from("lunch_options").select("photo_path");
+  const { data, error } = await (kind === "lunch" ? query.eq("id", id) : query.eq("venue_id", id));
+  if (error) return failure(error);
+  return { ok: true, paths: data.flatMap((row) => (row.photo_path ? [row.photo_path] : [])) };
 }
 
 /** 可以停止報名的選項：課程、午餐。 */
@@ -270,6 +289,11 @@ export type ProgrammeOption = ProgrammeItem & {
   stopped: boolean;
 };
 
+export type ProgrammeLunch = ProgrammeOption & {
+  /** 午餐照片在存放空間的路徑；沒有是 null。 */
+  photoPath: string | null;
+};
+
 export type ProgrammeCourse = ProgrammeOption & {
   classroom: string | null;
   speakerZh: string;
@@ -281,7 +305,7 @@ export type ProgrammeSession = ProgrammeItem & { courses: ProgrammeCourse[] };
 export type ProgrammeVenue = ProgrammeItem & {
   region: Region;
   sessions: ProgrammeSession[];
-  lunchOptions: ProgrammeOption[];
+  lunchOptions: ProgrammeLunch[];
 };
 
 export type Programme = {
@@ -311,7 +335,7 @@ export async function getProgramme(supabase: SupabaseClient, venueId?: string): 
         sessions(id, position, name_zh, name_en, courses(
           ${option}, title_zh, title_en, speaker_zh, speaker_en, course_classrooms(classroom)
         )),
-        lunch_options(${option}, name_zh, name_en)`,
+        lunch_options(${option}, name_zh, name_en, photo_path)`,
       )
       .eq("conference_id", conference.data.id);
   if (venueId) venueQuery = venueQuery.eq("id", venueId);
@@ -377,7 +401,10 @@ export async function getProgramme(supabase: SupabaseClient, venueId?: string): 
           speakerEn: course.speaker_en,
         })),
       })),
-      lunchOptions: venue.lunch_options.map((lunch) => toOption(lunch, lunch.name_zh, lunch.name_en)),
+      lunchOptions: venue.lunch_options.map((lunch) => ({
+        ...toOption(lunch, lunch.name_zh, lunch.name_en),
+        photoPath: lunch.photo_path,
+      })),
     })),
     coursePairs: pairs.data.map((pair) => ({
       firstCourseId: pair.first_course_id,

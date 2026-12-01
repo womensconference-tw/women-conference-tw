@@ -692,7 +692,12 @@ function LimitedChoice({
         onChange={onChange}
         {...aria}
       />
-      <span className="flex flex-1 flex-col">
+      <span className="flex flex-1 flex-col gap-2">
+        {option.photoUrl && (
+          // 完整的小圖，不裁切、不能點開。替代文字用午餐名稱。公開網址不走圖片最佳化。
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={option.photoUrl} alt={option.name} className="max-h-40 max-w-full object-contain" />
+        )}
         <span>{option.name}</span>
         {speaker && <span className="font-normal">{t.register.speaker(speaker)}</span>}
         {option.description && <span className="font-normal">{option.description}</span>}

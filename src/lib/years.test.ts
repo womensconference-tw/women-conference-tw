@@ -8,6 +8,7 @@ import { getProgramme, type Programme } from "./programme";
 import { cancelRegistration, submitRegistration, updateRegistration, type RegistrationInput } from "./registration";
 import { listRegistrations } from "./registration-list";
 import { copyConference, createFirstConference, listConferences, setCurrentConference } from "./years";
+import { replaceLunchPhoto } from "./lunch-photo";
 
 const admin = adminClient();
 const DAY = 24 * 60 * 60 * 1000;
@@ -505,6 +506,35 @@ describe("複製去年建立新年度", () => {
       registrationOpensAt: null,
       registrationClosesAt: null,
     });
+  });
+
+  it("午餐照片各自複製，之後換掉新年度的照片，去年的還在", async () => {
+    const venue = must(
+      await admin.from("venues").insert({ conference_id: sourceId, region: "north", name_zh: "台北金華教堂" }).select("id").single(),
+    ).id;
+    const lunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "素食便當" }).select("id").single(),
+    ).id;
+    const original = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+    const uploaded = await replaceLunchPhoto(headAdmin, lunch, original);
+    if (!uploaded.ok || !uploaded.path) throw new Error("上傳失敗");
+
+    const id = await copied();
+
+    const copy = must(await admin.from("lunch_options").select("id, photo_path").eq("conference_id", id).eq("name_zh", "素食便當").single());
+    expect(copy.photo_path).toMatch(new RegExp(`^${id}/`));
+    expect(copy.photo_path).not.toBe(uploaded.path);
+    if (!copy.photo_path) throw new Error("沒有複製午餐照片");
+    const bytes = async (path: string) => {
+      const file = must(await admin.storage.from("lunch-photos").download(path));
+      if (!file) throw new Error("下載不到午餐照片");
+      return new Uint8Array(await file.arrayBuffer());
+    };
+    expect(await bytes(copy.photo_path)).toEqual(await bytes(uploaded.path));
+
+    const replaced = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01])], { type: "image/png" });
+    expect((await replaceLunchPhoto(headAdmin, copy.id, replaced)).ok).toBe(true);
+    expect(await bytes(uploaded.path)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   });
 });
 

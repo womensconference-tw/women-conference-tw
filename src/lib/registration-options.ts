@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Locale } from "./i18n/locale";
 import { localized } from "./i18n/localized";
+import { lunchPhotoUrl } from "./lunch-photo";
 import type { PairedCourse } from "./registration";
 
 /** 課程、午餐這類可能限量的選項。 */
@@ -10,6 +11,8 @@ export type LimitedOption = {
   description: string;
   /** 讀取當下已額滿。送出時資料庫會再確認一次。 */
   isFull: boolean;
+  /** 午餐照片的公開網址；沒有照片、或這不是午餐時不填。 */
+  photoUrl?: string | null;
 };
 
 export type CourseOption = LimitedOption & {
@@ -57,7 +60,7 @@ export async function getRegistrationOptions(
     supabase
       .from("venues")
       .select(
-        "id, name_zh, name_en, conferences!inner(is_current), sessions(id, name_zh, name_en, courses(id, title_zh, title_en, description_zh, description_en, speaker_zh, speaker_en)), lunch_options(id, name_zh, name_en, description_zh, description_en)",
+        "id, name_zh, name_en, conferences!inner(is_current), sessions(id, name_zh, name_en, courses(id, title_zh, title_en, description_zh, description_en, speaker_zh, speaker_en)), lunch_options(id, name_zh, name_en, description_zh, description_en, photo_path)",
       )
       .eq("conferences.is_current", true)
       .order("position")
@@ -122,7 +125,10 @@ export async function getRegistrationOptions(
           pairedWith: pairedCourse(venue.sessions, partners.get(course.id)),
         })),
       })),
-      lunchOptions: venue.lunch_options.map((lunch) => option(lunch, "name")),
+      lunchOptions: venue.lunch_options.map((lunch) => ({
+        ...option(lunch, "name"),
+        photoUrl: lunchPhotoUrl(lunch.photo_path),
+      })),
     })),
     stakes: stakes.data
       .filter((stake) => stake.wards.length > 0)
