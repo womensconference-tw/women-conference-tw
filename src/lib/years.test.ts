@@ -8,6 +8,7 @@ import { getProgramme, type Programme } from "./programme";
 import { cancelRegistration, submitRegistration, updateRegistration, type RegistrationInput } from "./registration";
 import { listRegistrations } from "./registration-list";
 import { copyConference, createFirstConference, listConferences, setCurrentConference } from "./years";
+import { replaceLunchPhoto } from "./lunch-photo";
 
 const admin = adminClient();
 const DAY = 24 * 60 * 60 * 1000;
@@ -73,6 +74,39 @@ afterEach(async () => {
 /** 表單上的台灣時間（datetime-local 的格式），距離現在 offset 毫秒。 */
 function taipei(offset: number): string {
   return toTaipeiDateTimeInput(new Date(Date.now() + offset).toISOString());
+}
+
+/**
+ * 午餐照片複製清單沒有固定順序。這個客戶端把指定的來源路徑排到最前面，
+ * 後面還留著其他照片，才能確定「第一張失敗就停」時後面的照片不會被拷。
+ */
+function missingPhotoFirst(client: SupabaseClient, sourcePath: string): SupabaseClient {
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop !== "rpc") {
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (fn: string, args: Record<string, unknown>) => {
+        const query = target.rpc(fn, args);
+        if (fn !== "lunch_photo_copy_plan") return query;
+        return {
+          then(onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) {
+            return Promise.resolve(query)
+              .then((result: { data: { source_path: string }[] | null; error: { message: string } | null }) => {
+                if (result.error) return result;
+                const rows = result.data ?? [];
+                const failed = rows.filter((row) => row.source_path === sourcePath);
+                const rest = rows.filter((row) => row.source_path !== sourcePath);
+                if (failed.length !== 1 || rest.length === 0) throw new Error("複製清單無法把失敗的照片排在前面");
+                return { ...result, data: [...failed, ...rest] };
+              })
+              .then(onFulfilled, onRejected);
+          },
+        };
+      };
+    },
+  }) as SupabaseClient;
 }
 
 async function copied(client = headAdmin) {
@@ -505,6 +539,105 @@ describe("複製去年建立新年度", () => {
       registrationOpensAt: null,
       registrationClosesAt: null,
     });
+  });
+
+  it("午餐照片各自複製，之後換掉新年度的照片，去年的還在", async () => {
+    const venue = must(
+      await admin.from("venues").insert({ conference_id: sourceId, region: "north", name_zh: "台北金華教堂" }).select("id").single(),
+    ).id;
+    const lunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "素食便當" }).select("id").single(),
+    ).id;
+    const original = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+    const uploaded = await replaceLunchPhoto(headAdmin, lunch, original);
+    if (!uploaded.ok || !uploaded.path) throw new Error("上傳失敗");
+
+    const id = await copied();
+
+    const copy = must(await admin.from("lunch_options").select("id, photo_path").eq("conference_id", id).eq("name_zh", "素食便當").single());
+    expect(copy.photo_path).toMatch(new RegExp(`^${id}/`));
+    expect(copy.photo_path).not.toBe(uploaded.path);
+    if (!copy.photo_path) throw new Error("沒有複製午餐照片");
+    const bytes = async (path: string) => {
+      const file = must(await admin.storage.from("lunch-photos").download(path));
+      if (!file) throw new Error("下載不到午餐照片");
+      return new Uint8Array(await file.arrayBuffer());
+    };
+    expect(await bytes(copy.photo_path)).toEqual(await bytes(uploaded.path));
+
+    const replaced = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01])], { type: "image/png" });
+    expect((await replaceLunchPhoto(headAdmin, copy.id, replaced)).ok).toBe(true);
+    expect(await bytes(uploaded.path)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  });
+
+  it("一張午餐照片拷不過時，其餘照樣拷，失敗的那張沒有路徑，年度仍然建立", async () => {
+    const venue = must(
+      await admin.from("venues").insert({ conference_id: sourceId, region: "north", name_zh: "台北金華教堂" }).select("id").single(),
+    ).id;
+    const keptLunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "素食便當" }).select("id").single(),
+    ).id;
+    const droppedLunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "葷食便當" }).select("id").single(),
+    ).id;
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+    const kept = await replaceLunchPhoto(headAdmin, keptLunch, png);
+    const dropped = await replaceLunchPhoto(headAdmin, droppedLunch, png);
+    if (!kept.ok || !kept.path || !dropped.ok || !dropped.path) throw new Error("上傳失敗");
+    must(await admin.storage.from("lunch-photos").remove([dropped.path]));
+
+    const result = await copyConference(missingPhotoFirst(headAdmin, dropped.path), {
+      sourceConferenceId: sourceId,
+      year: "2100",
+      conferenceDate: "2100-05-15",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const rows = must(
+      await admin.from("lunch_options").select("name_zh, photo_path").eq("conference_id", result.conferenceId),
+    );
+    const keptCopy = rows.find((row) => row.name_zh === "素食便當");
+    const droppedCopy = rows.find((row) => row.name_zh === "葷食便當");
+    expect(droppedCopy?.photo_path).toBeNull();
+    expect(keptCopy?.photo_path).toMatch(new RegExp(`^${result.conferenceId}/`));
+    const file = must(await admin.storage.from("lunch-photos").download(keptCopy!.photo_path!));
+    if (!file) throw new Error("下載不到午餐照片");
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const original = must(await admin.storage.from("lunch-photos").download(kept.path));
+    if (!original) throw new Error("下載不到去年的午餐照片");
+    expect(new Uint8Array(await original.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  });
+
+  it("讀不到午餐照片複製清單時，新年度的照片路徑都清掉，年度仍然建立", async () => {
+    const venue = must(
+      await admin.from("venues").insert({ conference_id: sourceId, region: "north", name_zh: "台北金華教堂" }).select("id").single(),
+    ).id;
+    const lunch = must(
+      await admin.from("lunch_options").insert({ conference_id: sourceId, venue_id: venue, name_zh: "素食便當" }).select("id").single(),
+    ).id;
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+    const uploaded = await replaceLunchPhoto(headAdmin, lunch, png);
+    if (!uploaded.ok || !uploaded.path) throw new Error("上傳失敗");
+
+    const db = databaseClient();
+    try {
+      await db`revoke execute on function public.lunch_photo_copy_plan(uuid) from authenticated`;
+      const result = await copyConference(headAdmin, { sourceConferenceId: sourceId, year: "2100", conferenceDate: "2100-05-15" });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const copy = must(
+        await admin.from("lunch_options").select("photo_path").eq("conference_id", result.conferenceId).eq("name_zh", "素食便當").single(),
+      );
+      expect(copy.photo_path).toBeNull();
+      const original = must(await admin.storage.from("lunch-photos").download(uploaded.path));
+      if (!original) throw new Error("下載不到去年的午餐照片");
+      expect(new Uint8Array(await original.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    } finally {
+      await db`grant execute on function public.lunch_photo_copy_plan(uuid) to authenticated`;
+      await db.end();
+    }
   });
 });
 

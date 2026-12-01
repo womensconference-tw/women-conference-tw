@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, anonClient, databaseClient, must, signedInClient } from "../../test/supabase";
 import {
@@ -11,6 +11,7 @@ import {
   type ItemInput,
 } from "./programme";
 import { getRegistrationOptions } from "./registration-options";
+import { lunchPhotoUrl, removeLunchPhoto, replaceLunchPhoto } from "./lunch-photo";
 
 const admin = adminClient();
 const DAY = 24 * 60 * 60 * 1000;
@@ -182,7 +183,7 @@ describe("總管理員編輯課程安排", () => {
             ],
           },
         ],
-        lunchOptions: [{ id: expect.any(String), name: "Vegetarian", description: "", isFull: false }],
+        lunchOptions: [{ id: expect.any(String), name: "Vegetarian", description: "", isFull: false, photoUrl: null }],
       },
     ]);
   });
@@ -683,3 +684,86 @@ describe("只有總管理員能編輯", () => {
     expect(must(await admin.from("course_classrooms").select("course_id"))).not.toContainEqual({ course_id: course });
   });
 });
+
+const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
+
+describe("午餐照片", () => {
+  it("總管理員上傳後，報名表拿得到公開網址；再傳就換掉，舊檔刪除", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = inject("supabaseUrl");
+    const venue = await saved({ kind: "venue", region: "north", nameZh: "台北金華教堂" });
+    const lunch = await saved({ kind: "lunch", parentId: venue, nameZh: "素食便當", descriptionZh: "蛋奶素" });
+
+    const first = await replaceLunchPhoto(headAdmin, lunch, png);
+    if (!first.ok) throw new Error(first.error);
+    const shown = (await getRegistrationOptions(anonClient(), "zh")).venues[0].lunchOptions[0];
+    expect(shown).toMatchObject({ name: "素食便當", description: "蛋奶素", photoUrl: lunchPhotoUrl(first.path) });
+    const response = await fetch(shown.photoUrl!);
+    await response.body?.cancel();
+    expect(response.ok).toBe(true);
+
+    const second = await replaceLunchPhoto(headAdmin, lunch, png);
+    if (!second.ok) throw new Error(second.error);
+    expect(second.path).not.toBe(first.path);
+    expect((await admin.storage.from("lunch-photos").download(first.path!)).data).toBeNull();
+    expect((await admin.storage.from("lunch-photos").download(second.path!)).data).not.toBeNull();
+  });
+
+  it("報名開放後仍可更換、拿掉", async () => {
+    const venue = await saved({ kind: "venue", region: "north", nameZh: "台北金華教堂" });
+    const lunch = await saved({ kind: "lunch", parentId: venue, nameZh: "便當" });
+    await openRegistration();
+
+    expect((await replaceLunchPhoto(headAdmin, lunch, png)).ok).toBe(true);
+    expect(await removeLunchPhoto(headAdmin, lunch)).toEqual({ ok: true, path: null });
+    expect(must(await admin.from("lunch_options").select("photo_path").eq("id", lunch).single()).photo_path).toBeNull();
+  });
+
+  it("刪除午餐時照片檔一起刪；有人選過刪不掉，照片還在", async () => {
+    const venue = await saved({ kind: "venue", region: "north", nameZh: "台北金華教堂" });
+    const lunch = await saved({ kind: "lunch", parentId: venue, nameZh: "便當" });
+    const uploaded = await replaceLunchPhoto(headAdmin, lunch, png);
+    if (!uploaded.ok) throw new Error(uploaded.error);
+    await register(venue, { lunch_option_id: lunch, status: "cancelled" });
+
+    expect(await deleteItem(headAdmin, "lunch", lunch)).toEqual({ ok: false, error: "in_use" });
+    expect((await admin.storage.from("lunch-photos").download(uploaded.path!)).data).not.toBeNull();
+
+    must(await admin.from("registrations").delete().eq("lunch_option_id", lunch));
+    expect(await deleteItem(headAdmin, "lunch", lunch)).toEqual({ ok: true });
+    expect((await admin.storage.from("lunch-photos").download(uploaded.path!)).data).toBeNull();
+  });
+
+  it("路徑必須落在這份午餐所屬的年度裡", async () => {
+    const venue = await saved({ kind: "venue", region: "north", nameZh: "台北金華教堂" });
+    const lunch = await saved({ kind: "lunch", parentId: venue, nameZh: "便當" });
+
+    const { error } = await admin
+      .from("lunch_options")
+      .update({ photo_path: `${crypto.randomUUID()}/${crypto.randomUUID()}.png` })
+      .eq("id", lunch);
+    expect(error).not.toBeNull();
+  });
+
+  it.each([
+    ["不是圖片", new Blob(["hello"], { type: "text/plain" }), "photo_invalid"],
+    ["超過 5 MB", new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" }), "photo_too_large"],
+  ] as const)("%s不能上傳", async (_, file, error) => {
+    const venue = await saved({ kind: "venue", region: "north", nameZh: "台北金華教堂" });
+    const lunch = await saved({ kind: "lunch", parentId: venue, nameZh: "便當" });
+
+    expect(await replaceLunchPhoto(headAdmin, lunch, file)).toEqual({ ok: false, error });
+  });
+
+  it.each([
+    ["課務組", () => courseTeam],
+    ["報報組", () => registrationTeam],
+    ["前台訪客", () => anonClient()],
+  ])("%s不能上傳午餐照片", async (_, client) => {
+    const venue = await saved({ kind: "venue", region: "north", nameZh: "台北金華教堂" });
+    const lunch = await saved({ kind: "lunch", parentId: venue, nameZh: "便當" });
+
+    expect(await replaceLunchPhoto(client(), lunch, png)).toEqual({ ok: false, error: "not_admin" });
+    expect(must(await admin.from("lunch_options").select("photo_path").eq("id", lunch).single()).photo_path).toBeNull();
+  });
+});
+

@@ -162,6 +162,55 @@ describe("課程的講師", () => {
   });
 });
 
+describe("午餐的說明與照片", () => {
+  function lunchOptions(): RegistrationOptions {
+    return {
+      ...options,
+      venues: options.venues.map((venue) =>
+        venue.id === JINHUA
+          ? {
+              ...venue,
+              lunchOptions: [
+                {
+                  id: BENTO,
+                  name: "便當",
+                  description: "附飲料",
+                  isFull: false,
+                  photoUrl: "https://example.com/bento.png",
+                },
+                { id: VEGETARIAN, name: "素食便當", description: "", isFull: true, photoUrl: null },
+              ],
+            }
+          : venue,
+      ),
+    };
+  }
+
+  it("選午餐時看得到說明和完整照片；沒有照片的不顯示圖，額滿的仍看得到名字", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm locale="zh" options={lunchOptions()} edit={edit} />);
+    await user.click(button("修改午餐與服務"));
+
+    const bento = radio("午餐", /^便當/).closest("label")!;
+    expect(bento.textContent).toContain("附飲料");
+    const image = within(bento).getByRole("img", { name: "便當" });
+    expect(image.getAttribute("src")).toBe("https://example.com/bento.png");
+    expect(image.className).toContain("object-contain");
+    expect(image.closest("a")).toBeNull();
+
+    const vegetarian = radio("午餐", /素食便當/).closest("label")!;
+    expect(within(vegetarian).queryByRole("img")).toBeNull();
+    expect(radio("午餐", /素食便當/).disabled).toBe(true);
+    expect(vegetarian.textContent).toContain("已額滿");
+  });
+
+  it("確認頁不顯示午餐照片", () => {
+    render(<RegistrationForm locale="zh" options={lunchOptions()} edit={edit} />);
+    expect(screen.queryByRole("img", { name: "便當" })).toBeNull();
+    expect(screen.getByText("便當")).toBeTruthy();
+  });
+});
+
 describe("修改報名時換場地", () => {
   // 每一步都會先檢查，沒重選的話「改好了，回到確認頁」「下一步」都會停在要重選的那一步，到不了「確認送出修改」。
   it("課程（含午后動態）、午餐被清空，沒重選就回不到確認頁，也不會送出", async () => {

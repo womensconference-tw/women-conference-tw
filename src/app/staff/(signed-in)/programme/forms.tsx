@@ -27,7 +27,7 @@ export const ERRORS: Record<ProgrammeError, string> = {
   classroom_invalid: "教室最多 50 個字。",
   in_use:
     "已經有人報名選了這一項（包括已取消的報名），不能刪除，報名紀錄才不會少了它。請先處理這些報名。",
-  programme_locked: "報名已經開放，不能再新增、刪除或換時段；只能修正文字、調整名額、排序與教室，以及停止報名。",
+  programme_locked: "報名已經開放，不能再新增、刪除或換時段；只能修正文字、調整名額、排序與教室，以及停止報名。午餐照片仍可更換或拿掉。",
   course_pair_invalid:
     "成對課程要是同一場地、連續兩個場次的兩堂課，而且每門課只能屬於一組；已設成對時，兩堂中間不能再加場次。",
   course_pair_stopped_apart:

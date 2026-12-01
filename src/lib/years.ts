@@ -1,4 +1,5 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { copyLunchPhotos } from "./lunch-photo";
 import { parseTaipeiDateTime, validDate } from "./schedule";
 import { trimBlank, UUID_PATTERN } from "./registration";
 
@@ -85,6 +86,9 @@ export async function copyConference(
     })
     .single<{ new_conference_id: string; skipped_course_pairs: number }>();
   if (error) return failure(error);
+  // 午餐照片各自拷一份。沒拷成的那幾張會清掉路徑，年度仍然建立，總管理員可以再上傳。
+  const photos = await copyLunchPhotos(supabase, data.new_conference_id);
+  if (!photos.ok) console.error("新年度的午餐照片沒有全部複製過去");
   return { ok: true, conferenceId: data.new_conference_id, skippedCoursePairs: data.skipped_course_pairs };
 }
 

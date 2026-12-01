@@ -6,7 +6,7 @@ import { missingEnglish } from "@/lib/missing-english";
 import {
   getProgramme,
   type ProgrammeCourse,
-  type ProgrammeOption,
+  type ProgrammeLunch,
   type ProgrammeSession,
   type StoppableKind,
 } from "@/lib/programme";
@@ -18,6 +18,7 @@ import { ResultMessage } from "../../../result-message";
 import { buttonClass, inputClass } from "../../../ui";
 import { addProgrammeCoursePair, removeProgrammeCoursePair } from "../actions";
 import { capacityLabel, DeleteItem, DONE, ERRORS, ItemForm, NumberFields, RegionField, StopToggle } from "../forms";
+import { LunchPhotoEditor } from "../lunch-photo-editor";
 import { TextPair } from "../../../text-pair";
 import { SubmitButton } from "../../../submit-button";
 
@@ -64,7 +65,7 @@ export default async function VenueProgrammePage({ params, searchParams }: PageP
       <ResultMessage searchParams={searchParams} done={DONE} errors={ERRORS} />
       {locked && (
         <p className="rounded-lg border-2 border-card-outline p-3">
-          報名已經開放：不能再新增、刪除或換時段，只能修正文字、調整名額、排序與教室，以及停止報名。
+          報名已經開放：不能再新增、刪除或換時段，只能修正文字、調整名額、排序與教室，以及停止報名。午餐照片仍可更換或拿掉。
         </p>
       )}
 
@@ -206,6 +207,7 @@ export default async function VenueProgrammePage({ params, searchParams }: PageP
         title="午餐"
         noun="午餐"
         options={venue.lunchOptions}
+        hint="報名者選午餐時看得到名稱、說明，以及照片（若有）。照片在儲存這份午餐之後上傳。"
         locked={locked}
         {...shared}
       />
@@ -324,7 +326,7 @@ function OptionSection({
   kind: Exclude<StoppableKind, "course">;
   title: string;
   noun: string;
-  options: ProgrammeOption[];
+  options: ProgrammeLunch[];
   locked: boolean;
   hint?: string;
   conferenceId: string;
@@ -341,6 +343,7 @@ function OptionSection({
           <li key={option.id} className="flex flex-col gap-2 rounded-lg border p-3">
             <span className="font-semibold">{option.nameZh}</span>
             <span className="text-sm text-muted-foreground">名額 {capacityLabel(option.capacity)}</span>
+            {option.photoPath && <span className="text-sm text-muted-foreground">已有照片</span>}
             <StoppedStatus stopped={option.stopped} />
             <StopToggle kind={kind} id={option.id} venueId={venueId} stopped={option.stopped} />
             <details>
@@ -349,6 +352,7 @@ function OptionSection({
                 <ItemForm kind={kind} id={option.id} {...shared} submitLabel={`儲存${noun}`}>
                   <OptionFields option={option} position={option.position} />
                 </ItemForm>
+                <LunchPhotoEditor lunchId={option.id} name={option.nameZh} photoPath={option.photoPath} />
                 {!locked && <DeleteItem kind={kind} id={option.id} venueId={venueId} label={noun} />}
               </div>
             </details>
@@ -361,6 +365,7 @@ function OptionSection({
           <div className="mt-3">
             <ItemForm kind={kind} parentId={venueId} {...shared} submitLabel={`新增${noun}`}>
               <OptionFields position={options.length + 1} />
+              <p className="text-sm text-muted-foreground">儲存之後可以上傳照片。</p>
             </ItemForm>
           </div>
         </details>
@@ -369,7 +374,7 @@ function OptionSection({
   );
 }
 
-function OptionFields({ option, position }: { option?: ProgrammeOption; position: number }) {
+function OptionFields({ option, position }: { option?: ProgrammeLunch; position: number }) {
   return (
     <>
       <TextPair name="name" label="名稱" zh={option?.nameZh} en={option?.nameEn} required />

@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
 import { adminClient, anonClient, must, signedInClient } from "../../test/supabase";
 import { getRegistrationOptions, searchWards, type StakeOption } from "./registration-options";
+import { lunchPhotoUrl } from "./lunch-photo";
 
 const admin = adminClient();
 let previousCurrentIds: string[] = [];
@@ -256,18 +257,21 @@ describe("報名表的選項", () => {
         .select("id"),
     );
     await takeLunch(jinhua.id, vegetarian.id);
+    const photoPath = `${conferenceId}/${crypto.randomUUID()}.png`;
+    must(await admin.from("lunch_options").update({ photo_path: photoPath }).eq("id", meat.id));
+    process.env.NEXT_PUBLIC_SUPABASE_URL = inject("supabaseUrl");
 
     const options = await getRegistrationOptions(anonClient(), "en");
 
     expect(options.venues.map(({ lunchOptions }) => ({ lunchOptions }))).toEqual([
       {
         lunchOptions: [
-          { id: meat.id, name: "葷食便當", description: "附飲料", isFull: false },
-          { id: vegetarian.id, name: "Vegetarian", description: "", isFull: true },
+          { id: meat.id, name: "葷食便當", description: "附飲料", isFull: false, photoUrl: lunchPhotoUrl(photoPath) },
+          { id: vegetarian.id, name: "Vegetarian", description: "", isFull: true, photoUrl: null },
         ],
       },
       // A 場地的午餐額滿不影響 B 場地。
-      { lunchOptions: [{ id: dayaLunch.id, name: "大雅便當", description: "", isFull: false }] },
+      { lunchOptions: [{ id: dayaLunch.id, name: "大雅便當", description: "", isFull: false, photoUrl: null }] },
     ]);
   });
 
