@@ -34,6 +34,8 @@ const zh = {
     comingSoon: "大會資訊即將公布，請稍後再來看看。",
     church: "耶穌基督後期聖徒教會",
     backToTop: "回到最上面",
+    // 前面寫「大會日期」，才不會被當成報名日期（下面的報名狀態卡也有日期）。
+    conferenceDay: (date: string) => `大會日期：${date}`,
     conferenceTime: (start: string, end: string) => `${start} – ${end}`,
     conferenceStartsAt: (start: string) => `${start} 開始`,
     registrationOpensSoon: "報名開放時間即將公布",
@@ -273,6 +275,7 @@ const en = {
     comingSoon: "Conference details are coming soon. Please check back later.",
     church: "The Church of Jesus Christ of Latter-day Saints",
     backToTop: "Back to top",
+    conferenceDay: (date: string) => `Conference date: ${date}`,
     conferenceTime: (start: string, end: string) => `${start} – ${end} (Taiwan time)`,
     conferenceStartsAt: (start: string) => `Starts at ${start} (Taiwan time)`,
     registrationOpensSoon: "The registration opening date will be announced soon",

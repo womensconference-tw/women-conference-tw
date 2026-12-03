@@ -59,7 +59,7 @@ export async function LandingPage({ preview }: { preview: boolean }) {
             <div className="flex flex-col gap-1">
               <h1 className="text-heading leading-tight font-bold">{t.landing.title(conference.year)}</h1>
               <p className="flex flex-wrap gap-x-4">
-                <strong>{formatDay(conferenceDay(conference.conferenceDate), locale)}</strong>
+                <strong>{t.landing.conferenceDay(formatDay(conferenceDay(conference.conferenceDate), locale))}</strong>
                 {conference.startTime && <span>{conferenceTime(conference, conference.startTime, t, locale)}</span>}
               </p>
             </div>

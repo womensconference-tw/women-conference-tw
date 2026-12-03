@@ -89,7 +89,7 @@ describe("報名入口頁", () => {
     await renderPage(LandingPage({ preview: false }));
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("2099 台灣姐妹大會報名");
-    expect(screen.getByText("5月15日（星期五）")).toBeTruthy();
+    expect(screen.getByText("大會日期：5月15日（星期五）")).toBeTruthy();
     expect(screen.getByText("上午9:00 – 下午4:00")).toBeTruthy();
     expect(within(status()).getByRole("heading", { name: "報名還沒開始" })).toBeTruthy();
     expect(within(status()).getByText("開放報名：4月1日（星期三） 上午9:00")).toBeTruthy();
@@ -148,7 +148,7 @@ describe("報名入口頁", () => {
     await renderPage(LandingPage({ preview: false }));
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("2099 Taiwan Women's Conference registration");
-    expect(screen.getByText("Friday, May 15")).toBeTruthy();
+    expect(screen.getByText("Conference date: Friday, May 15")).toBeTruthy();
     expect(screen.getByText("9:00 AM – 4:00 PM (Taiwan time)")).toBeTruthy();
     expect(within(status()).getByRole("heading", { name: "Registration is open" })).toBeTruthy();
     expect(within(status()).getByText("Registration closes: Wednesday, January 14 12:00 AM (Taiwan time)")).toBeTruthy();
