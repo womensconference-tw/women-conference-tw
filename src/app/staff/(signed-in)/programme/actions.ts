@@ -35,6 +35,7 @@ export async function saveProgrammeItem(formData: FormData) {
     region: field("region"),
     capacity: field("capacity"),
     classroom: field("classroom"),
+    classroomEn: field("classroomEn"),
     speakerZh: field("speakerZh"),
     speakerEn: field("speakerEn"),
   });

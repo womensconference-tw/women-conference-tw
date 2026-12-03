@@ -240,10 +240,14 @@ function CourseCard({
       </span>
       <span className="text-sm text-muted-foreground">
         名額 {capacityLabel(course.capacity)}・教室 {course.classroom ?? "未定"}
+        {course.classroomEn && `（${course.classroomEn}）`}
         {partnerLabel && `・與「${partnerLabel}」成對`}
       </span>
       {missingEnglish(course.speakerZh, course.speakerEn) && (
         <span className="text-sm font-semibold text-destructive">⚠ 講師的英文還沒填，英文版會顯示中文。</span>
+      )}
+      {missingEnglish(course.classroom ?? "", course.classroomEn) && (
+        <span className="text-sm font-semibold text-destructive">⚠ 教室的英文還沒填，英文報名的名牌會印中文。</span>
       )}
       <StoppedStatus stopped={course.stopped} />
       <StopToggle kind="course" id={course.id} venueId={venueId} stopped={course.stopped} partnered={!!partnerLabel} />
@@ -300,13 +304,30 @@ function CourseFields({ course, position }: { course?: ProgrammeCourse; position
       <TextPair name="name" label="課名" zh={course?.nameZh} en={course?.nameEn} required />
       <TextPair name="speaker" label="講師" zh={course?.speakerZh} en={course?.speakerEn} />
       <TextPair name="description" label="說明" zh={course?.descriptionZh} en={course?.descriptionEn} multiline />
-      <label className="flex flex-col gap-1">
-        <span className="font-semibold">教室</span>
-        <input name="classroom" defaultValue={course?.classroom ?? ""} maxLength={50} className={inputClass} />
+      <div className="flex flex-col gap-1">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold">教室（中文）</span>
+            <input name="classroom" defaultValue={course?.classroom ?? ""} maxLength={50} className={inputClass} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold">教室（英文）</span>
+            <input
+              name="classroomEn"
+              defaultValue={course?.classroomEn ?? ""}
+              maxLength={50}
+              placeholder="例如 Room 201、Chapel"
+              className={inputClass}
+            />
+            {missingEnglish(course?.classroom ?? "", course?.classroomEn ?? "") && (
+              <span className="text-sm font-semibold text-destructive">⚠ 英文還沒填，英文報名的名牌會印中文。</span>
+            )}
+          </label>
+        </div>
         <span className="text-sm text-muted-foreground">
-          只有後台看得到，報名者在前台看不到。不要寫在說明裡。換教室時記得一併調整名額。
+          只有後台看得到，報名者在前台看不到，會印在名牌背面；用英文報名的姐妹，名牌印英文教室。不要寫在說明裡。換教室時記得一併調整名額。
         </span>
-      </label>
+      </div>
       <NumberFields capacity={course?.capacity ?? null} position={position} />
     </>
   );

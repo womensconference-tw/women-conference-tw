@@ -232,6 +232,8 @@ describe("總管理員編輯課程安排", () => {
     ["名額不是正整數", { kind: "lunch", nameZh: "便當", capacity: "0" }, "capacity_invalid"],
     ["排序不是整數", { kind: "venue", region: "north", nameZh: "教堂", position: "一" }, "position_invalid"],
     ["教室太長", { kind: "course", nameZh: "課", classroom: "教".repeat(51) }, "classroom_invalid"],
+    ["英文教室太長", { kind: "course", nameZh: "課", classroom: "201", classroomEn: "R".repeat(51) }, "classroom_invalid"],
+    ["只填英文教室", { kind: "course", nameZh: "課", classroomEn: "Room 201" }, "classroom_en_without_zh"],
     ["場地沒選區", { kind: "venue", nameZh: "教堂" }, "region_required"],
     ["場地的區不認得", { kind: "venue", region: "east", nameZh: "教堂" }, "region_required"],
   ])("%s時不存", async (_, input, error) => {
@@ -600,6 +602,49 @@ describe("教室只有後台看得到", () => {
     expect(await classroom()).toBe("文化廳");
     await saved({ kind: "course", id: course, nameZh: "家譜入門", classroom: "" });
     expect(await classroom()).toBeNull();
+  });
+
+  it("總管理員可以填、換、清掉英文教室；清掉中文教室時英文一起清掉", async () => {
+    const { course } = await venueWithCourse();
+    const classroom = async () => {
+      const found = (await getProgramme(headAdmin))?.venues[0].sessions[0].courses[0];
+      return [found?.classroom, found?.classroomEn];
+    };
+
+    await saved({ kind: "course", id: course, nameZh: "家譜入門", classroom: "禮拜堂", classroomEn: " Chapel " });
+    expect(await classroom()).toEqual(["禮拜堂", "Chapel"]);
+    await saved({ kind: "course", id: course, nameZh: "家譜入門", classroom: "201 教室", classroomEn: "Room 201" });
+    expect(await classroom()).toEqual(["201 教室", "Room 201"]);
+    await saved({ kind: "course", id: course, nameZh: "家譜入門", classroom: "201 教室", classroomEn: "" });
+    expect(await classroom()).toEqual(["201 教室", ""]);
+    await saved({ kind: "course", id: course, nameZh: "家譜入門", classroom: "禮拜堂", classroomEn: "Chapel" });
+    await saved({ kind: "course", id: course, nameZh: "家譜入門", classroom: "" });
+    expect(await classroom()).toEqual([null, ""]);
+  });
+
+  it("舊版 save_course（沒有英文教室）還能用，改教室時英文教室不動", async () => {
+    const { course, session } = await venueWithCourse();
+    await saved({ kind: "course", id: course, nameZh: "家譜入門", classroom: "禮拜堂", classroomEn: "Chapel" });
+
+    must(
+      await headAdmin.rpc("save_course", {
+        p_id: course,
+        p_conference_id: conferenceId,
+        p_session_id: session,
+        p_position: 0,
+        p_title_zh: "家譜入門",
+        p_title_en: "",
+        p_description_zh: "",
+        p_description_en: "",
+        p_capacity: null,
+        p_classroom: "文化廳",
+        p_speaker_zh: "",
+        p_speaker_en: "",
+      }),
+    );
+
+    const found = (await getProgramme(headAdmin))?.venues[0].sessions[0].courses[0];
+    expect([found?.classroom, found?.classroomEn]).toEqual(["文化廳", "Chapel"]);
   });
 
   it("前台訪客讀不到教室：報名表的選項不含教室，直接查也查不到", async () => {
