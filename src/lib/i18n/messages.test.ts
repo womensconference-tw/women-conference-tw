@@ -28,6 +28,7 @@ describe("介面文字對照檔", () => {
     "landing.opensOn": ["SAMPLE_DATE_TIME"],
     "landing.closesOn": ["SAMPLE_DATE_TIME"],
     "landing.canChangeUntil": ["SAMPLE_DATE"],
+    "landing.conferenceDay": ["SAMPLE_DATE"],
     "landing.conferenceTime": ["SAMPLE_START", "SAMPLE_END"],
     "landing.conferenceStartsAt": ["SAMPLE_START"],
     "register.choirWithPart": ["SAMPLE_PART"],
