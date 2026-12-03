@@ -3,6 +3,9 @@ import { REGISTRANT_ROLE_LABELS, type ChoirPart, type RegistrantRole, type Servi
 import { CLEARED_NAME, REGISTRATION_STATUS_LABELS, type RegistrationStatus } from "./registration-list";
 import { REGION_LABELS, getStaffMember, type Region, type StaffRole } from "./staff";
 import { CHOIR_LABELS, SERVICE_COLUMNS, chineseNumber } from "./year-export";
+import { localized } from "./i18n/localized";
+import { parseLocale, type Locale } from "./i18n/locale";
+import { messages } from "./i18n/messages";
 
 /*
  * 後台匯出 CSV（#20）。用登入的工作人員身分讀資料，讀得到哪些報名、哪些教室由資料庫的權限規則決定（ADR 0004），
@@ -79,9 +82,12 @@ export async function exportStaffCsv(
   }
 }
 
-type Venue = { id: string; name: string; sessions: { id: string; name: string }[] };
+/** 中文與英文兩份；英文沒填時已經退回中文（localized）。 */
+type Bilingual = Record<Locale, string>;
 
-type Course = { title: string; classroom: string };
+type Venue = { id: string; name: string; nameEn: string; sessions: { id: string; name: string; nameEn: string }[] };
+
+type Course = { title: Bilingual; classroom: Bilingual };
 
 type Registration = {
   name: string;
@@ -99,7 +105,8 @@ type Registration = {
   crossRegion: boolean;
   suspectedDuplicate: boolean;
   venueId: string;
-  lunch: string | null;
+  /** 午餐的中英文名稱；沒選午餐是 null。 */
+  lunch: Bilingual | null;
   stake: { id: string; name: string; region: Region; position: number };
   ward: { id: string; name: string; position: number };
   /** 場次編號 → 課程編號。 */
@@ -155,18 +162,18 @@ async function loadExportData(
     // 顯示順序可能相同（新增的預設是 0），再依名稱、編號，每次匯出的欄位順序才一樣。
     supabase
       .from("venues")
-      .select("id, name_zh")
+      .select("id, name_zh, name_en")
       .eq("conference_id", conferenceId)
       .order("position")
       .order("name_zh")
       .order("id"),
     supabase
       .from("sessions")
-      .select("id, venue_id, name_zh")
+      .select("id, venue_id, name_zh, name_en")
       .eq("conference_id", conferenceId)
       .order("position")
       .order("id"),
-    supabase.from("lunch_options").select("id, name_zh").eq("conference_id", conferenceId),
+    supabase.from("lunch_options").select("id, name_zh, name_en").eq("conference_id", conferenceId),
   ]);
   for (const result of [venues, sessions, lunches]) {
     if (result.error) throw result.error;
@@ -177,7 +184,7 @@ async function loadExportData(
     readAll<CourseRow>((afterId, size) => {
       let query = supabase
         .from("courses")
-        .select("id, title_zh, course_classrooms(classroom)")
+        .select("id, title_zh, title_en, course_classrooms(classroom, classroom_en)")
         .eq("conference_id", conferenceId);
       if (afterId) query = query.gt("id", afterId);
       return query.order("id").limit(size).overrideTypes<CourseRow[], { merge: false }>();
@@ -199,7 +206,7 @@ async function loadExportData(
   );
 
   const venueOrder = new Map(venues.data!.map((venue, index) => [venue.id, index]));
-  const lunchNames = new Map(lunches.data!.map((lunch) => [lunch.id, lunch.name_zh as string]));
+  const lunchNames = new Map(lunches.data!.map((lunch) => [lunch.id, bilingual(lunch, "name")]));
   // 依場地、支聯會、支會的顯示順序，同一支會的依報名先後。
   // 順序可能相同（新增的預設是 0），再依名稱、編號，同一支聯會、支會的才會排在一起。
   const sorted = rows.toSorted(
@@ -213,14 +220,21 @@ async function loadExportData(
     venues: venues.data!.map((venue) => ({
       id: venue.id,
       name: venue.name_zh,
+      nameEn: localized(venue, "name", "en"),
       sessions: sessions
         .data!.filter((session) => session.venue_id === venue.id)
-        .map((session) => ({ id: session.id, name: session.name_zh })),
+        .map((session) => ({ id: session.id, name: session.name_zh, nameEn: localized(session, "name", "en") })),
     })),
     courses: new Map(
       courses.map((course) => [
         course.id,
-        { title: course.title_zh, classroom: course.course_classrooms?.classroom ?? "" },
+        {
+          title: bilingual(course, "title"),
+          classroom: bilingual(
+            { classroom_zh: course.course_classrooms?.classroom ?? "", classroom_en: course.course_classrooms?.classroom_en ?? "" },
+            "classroom",
+          ),
+        },
       ]),
     ),
     registrations: sorted.map((row) => ({
@@ -239,7 +253,7 @@ async function loadExportData(
       crossRegion: row.is_cross_region,
       suspectedDuplicate: row.is_suspected_duplicate,
       venueId: row.venue_id,
-      lunch: row.lunch_option_id ? (lunchNames.get(row.lunch_option_id) ?? "") : null,
+      lunch: row.lunch_option_id ? (lunchNames.get(row.lunch_option_id) ?? { zh: "", en: "" }) : null,
       stake: {
         id: row.stakes?.id ?? "",
         name: row.stakes?.name_zh ?? "",
@@ -285,7 +299,19 @@ function compareGroup(a: Group, b: Group): number {
   );
 }
 
-type CourseRow = { id: string; title_zh: string; course_classrooms: { classroom: string } | null };
+type CourseRow = {
+  id: string;
+  title_zh: string;
+  title_en: string;
+  course_classrooms: { classroom: string; classroom_en: string } | null;
+};
+
+/** 某個欄位的中英兩份，英文沒填時退回中文（和英文報名頁相同）。 */
+function bilingual<F extends string>(row: Record<`${F}_zh` | `${F}_en`, string | null>, field: F): Bilingual {
+  return { zh: localized(row, field, "zh"), en: localized(row, field, "en") };
+}
+
+const BADGE_LANGUAGE_LABELS: Record<Locale, string> = { zh: "中文", en: "英文" };
 
 /** 第 1 至 N 場次的位置；N 是場次最多的場地的場次數（和年度 Excel 一樣）。 */
 function sessionPositions(venues: Venue[]): number[] {
@@ -297,6 +323,8 @@ const sessionLabel = (index: number) => `第${chineseNumber(index + 1)}場次`;
 /**
  * 名牌給廠商印：正面姓名、身分類別；背面場地、每個場次的名稱、課程與教室、午餐、手冊。只列有效報名。
  * 有這個場次但沒選課填「不選課」；場地沒有這個場次的三欄空白（名牌上不印）；沒填教室的空白。
+ * 依報名語言印（#138）：英文報名的列，身分類別以後的內容都用英文，英文沒填的退回中文；
+ * 「名牌語言」欄讓廠商分辨。表頭是給廠商看的，一律中文。
  */
 function badgeRows(data: ExportData): string[][] {
   const positions = sessionPositions(data.venues);
@@ -305,6 +333,7 @@ function badgeRows(data: ExportData): string[][] {
     [
       "姓名",
       "身分類別",
+      "名牌語言",
       "參加教堂",
       ...positions.flatMap((index) => [sessionLabel(index), `${sessionLabel(index)}課程`, `${sessionLabel(index)}教室`]),
       "午餐",
@@ -313,19 +342,27 @@ function badgeRows(data: ExportData): string[][] {
     ...data.registrations
       .filter((registration) => registration.status === "registered")
       .map((registration) => {
+        const locale = parseLocale(registration.locale);
+        const english = locale === "en";
+        const text = messages[locale].register;
         const venue = venues.get(registration.venueId);
         return [
           registration.name,
-          REGISTRANT_ROLE_LABELS[registration.role] ?? registration.role,
-          venue?.name ?? "",
+          text.roleNames[registration.role] ?? registration.role,
+          BADGE_LANGUAGE_LABELS[locale],
+          (english ? venue?.nameEn : venue?.name) ?? "",
           ...positions.flatMap((index) => {
             const session = venue?.sessions[index];
             if (!session) return ["", "", ""];
             const course = data.courses.get(registration.courses.get(session.id) ?? "");
-            return [session.name, course?.title ?? "不選課", course?.classroom ?? ""];
+            return [
+              english ? session.nameEn : session.name,
+              course?.title[locale] ?? text.noCourse,
+              course?.classroom[locale] ?? "",
+            ];
           }),
-          registration.lunch ?? "不需要",
-          registration.printedHandbook ? "需要" : "不需要",
+          registration.lunch?.[locale] ?? text.noLunch,
+          registration.printedHandbook ? text.printedHandbookShortYes : text.printedHandbookShortNo,
         ];
       }),
   ];
@@ -385,9 +422,9 @@ function rosterRows(data: ExportData, full: boolean): string[][] {
         ...positions.map((index) => {
           const session = venue?.sessions[index];
           if (!session) return "不適用";
-          return data.courses.get(registration.courses.get(session.id) ?? "")?.title ?? "不選課";
+          return data.courses.get(registration.courses.get(session.id) ?? "")?.title.zh ?? "不選課";
         }),
-        registration.lunch ?? "不需要",
+        registration.lunch?.zh ?? "不需要",
         registration.printedHandbook ? "需要" : "不需要",
         TIME_FORMAT.format(new Date(registration.createdAt)),
         ...(full

@@ -281,7 +281,7 @@ async function lastYear() {
       body_en: "In the 1F lobby",
     }),
   );
-  must(await admin.from("course_classrooms").insert({ course_id: genealogy, classroom: "201 教室" }));
+  must(await admin.from("course_classrooms").insert({ course_id: genealogy, classroom: "201 教室", classroom_en: "Room 201" }));
   must(await admin.from("course_pairs").insert({ conference_id: sourceId, first_course_id: genealogy, second_course_id: genealogyTwo }));
   const lunch = await insert("lunch_options", { venue_id: venue, name_zh: "素食便當", capacity: 30 });
   await insert("faqs", { question_zh: "要收費嗎？", answer_zh: "不用。" });
@@ -327,7 +327,7 @@ function arrangement(programme: Programme) {
       region: venue.region,
       sessions: venue.sessions.map((session) => ({
         nameZh: session.nameZh,
-        courses: session.courses.map((course) => [course.nameZh, course.capacity, course.classroom]),
+        courses: session.courses.map((course) => [course.nameZh, course.capacity, course.classroom, course.classroomEn]),
       })),
       lunchOptions: venue.lunchOptions.map((lunch) => [lunch.nameZh, lunch.capacity]),
     })),
@@ -336,7 +336,7 @@ function arrangement(programme: Programme) {
 }
 
 describe("複製去年建立新年度", () => {
-  it("場地、場次（含午后動態）、課程、名額、教室、成對課程、午餐都複製過去", async () => {
+  it("場地、場次（含午后動態）、課程、名額、教室（含英文）、成對課程、午餐都複製過去", async () => {
     await lastYear();
 
     await switchedTo(await copied());
@@ -352,12 +352,12 @@ describe("複製去年建立新年度", () => {
             {
               nameZh: "第一場",
               courses: [
-                ["家譜入門", 20, "201 教室"],
-                ["自由選課", null, null],
+                ["家譜入門", 20, "201 教室", "Room 201"],
+                ["自由選課", null, null, ""],
               ],
             },
-            { nameZh: "第二場", courses: [["家譜進階", 20, null]] },
-            { nameZh: "午后動態", courses: [["手作花圈", null, null]] },
+            { nameZh: "第二場", courses: [["家譜進階", 20, null, ""]] },
+            { nameZh: "午后動態", courses: [["手作花圈", null, null, ""]] },
           ],
           lunchOptions: [["素食便當", 30]],
         },

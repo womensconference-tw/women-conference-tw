@@ -45,6 +45,8 @@ export type ItemInput = {
   capacity?: string;
   /** 課程的教室；空白表示還沒排。 */
   classroom?: string;
+  /** 教室的英文名稱，印在英文名牌上；空白時英文名牌印中文教室。要先有中文教室。 */
+  classroomEn?: string;
   /** 課程的講師；空白表示不顯示。 */
   speakerZh?: string;
   speakerEn?: string;
@@ -57,6 +59,7 @@ export type ProgrammeError =
   | "capacity_invalid"
   | "position_invalid"
   | "classroom_invalid"
+  | "classroom_en_without_zh"
   | "in_use"
   | "programme_locked"
   | "course_pair_invalid"
@@ -66,7 +69,7 @@ export type ProgrammeError =
 
 export type ProgrammeResult = { ok: true } | { ok: false; error: ProgrammeError };
 
-/** 教室最多幾個字，和資料庫 course_classrooms_classroom_valid 一致。 */
+/** 教室（中文、英文）最多幾個字，和資料庫 course_classrooms_classroom_valid、classroom_en_valid 一致。 */
 const CLASSROOM_MAX_LENGTH = 50;
 
 /** 名額：空白是不限（null），正整數是上限，其他的不接受（undefined）。 */
@@ -99,7 +102,11 @@ export async function saveItem(
   const region = REGIONS.find((candidate) => candidate === input.region);
   if (input.kind === "venue" && !region) return { ok: false, error: "region_required" };
   const classroom = text(input.classroom);
-  if (classroom.length > CLASSROOM_MAX_LENGTH) return { ok: false, error: "classroom_invalid" };
+  const classroomEn = text(input.classroomEn);
+  if (classroom.length > CLASSROOM_MAX_LENGTH || classroomEn.length > CLASSROOM_MAX_LENGTH) {
+    return { ok: false, error: "classroom_invalid" };
+  }
+  if (classroomEn && !classroom) return { ok: false, error: "classroom_en_without_zh" };
 
   if (!validIds(input.id, input.conferenceId, input.parentId)) return { ok: false, error: "not_found" };
   const admin = await ensureAdmin(supabase);
@@ -118,6 +125,7 @@ export async function saveItem(
       p_description_en: text(input.descriptionEn),
       p_capacity: capacity,
       p_classroom: classroom || null,
+      p_classroom_en: classroomEn,
       p_speaker_zh: text(input.speakerZh),
       p_speaker_en: text(input.speakerEn),
     });
@@ -296,6 +304,8 @@ export type ProgrammeLunch = ProgrammeOption & {
 
 export type ProgrammeCourse = ProgrammeOption & {
   classroom: string | null;
+  /** 教室的英文名稱；沒填是空字串。 */
+  classroomEn: string;
   speakerZh: string;
   speakerEn: string;
 };
@@ -333,7 +343,7 @@ export async function getProgramme(supabase: SupabaseClient, venueId?: string): 
       .select(
         `id, position, region, name_zh, name_en,
         sessions(id, position, name_zh, name_en, courses(
-          ${option}, title_zh, title_en, speaker_zh, speaker_en, course_classrooms(classroom)
+          ${option}, title_zh, title_en, speaker_zh, speaker_en, course_classrooms(classroom, classroom_en)
         )),
         lunch_options(${option}, name_zh, name_en, photo_path)`,
       )
@@ -396,7 +406,7 @@ export async function getProgramme(supabase: SupabaseClient, venueId?: string): 
         courses: session.courses.map((course) => ({
           ...toOption(course, course.title_zh, course.title_en),
           // 一門課最多一間教室（course_id 是主鍵），所以是單一物件或 null。
-          classroom: (course.course_classrooms as unknown as { classroom: string } | null)?.classroom ?? null,
+          ...classroomOf(course.course_classrooms as unknown as { classroom: string; classroom_en: string } | null),
           speakerZh: course.speaker_zh,
           speakerEn: course.speaker_en,
         })),
@@ -411,4 +421,8 @@ export async function getProgramme(supabase: SupabaseClient, venueId?: string): 
       secondCourseId: pair.second_course_id,
     })),
   };
+}
+
+function classroomOf(row: { classroom: string; classroom_en: string } | null) {
+  return { classroom: row?.classroom ?? null, classroomEn: row?.classroom_en ?? "" };
 }
