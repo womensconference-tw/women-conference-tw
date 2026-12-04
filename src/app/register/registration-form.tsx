@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
+import { ChevronDown, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { afterLoading, LoadingOverlay } from "@/components/loading-overlay";
@@ -627,6 +627,7 @@ function Courses({
               aria={errorAria("courses", errors, "courses-hint")}
               speaker={course.speaker}
               note={pairNote(course, sessions, t)}
+              collapseDescription
               t={t}
             />
           ))}
@@ -654,7 +655,11 @@ function pairNote(course: CourseOption, sessions: SessionOption[], t: Messages):
   return session && partner ? t.register.pairedWith(session.name, partner.name) : undefined;
 }
 
-/** 一個可能額滿的單選選項（課程、午餐）：額滿時標示「已額滿」、不能選。speaker 是課程的講師，note 是額外的說明。 */
+/**
+ * 一個可能額滿的單選選項（課程、午餐）：額滿時標示「已額滿」、不能選。speaker 是課程的講師，note 是額外的說明。
+ * collapseDescription 時（課程）說明先收起來，按「展開說明」才看得到，讓手機上的選項保持精簡。
+ * 說明放在 label 外面，按展開、收起不會順便選到這個選項。很長、不斷行的文字會自動換行，不會把框撐寬。
+ */
 function LimitedChoice({
   option,
   full,
@@ -664,6 +669,7 @@ function LimitedChoice({
   aria,
   speaker,
   note,
+  collapseDescription = false,
   t,
 }: {
   option: LimitedOption;
@@ -674,37 +680,56 @@ function LimitedChoice({
   aria: ReturnType<typeof errorAria>;
   speaker?: string;
   note?: string;
+  collapseDescription?: boolean;
   t: Messages;
 }) {
+  const collapsed = collapseDescription && option.description;
   return (
-    <label
+    <div
       className={cn(
-        choiceClass,
-        full && "cursor-not-allowed border-dashed bg-muted text-muted-foreground",
+        "flex min-w-0 flex-col rounded-lg border-2 border-input [overflow-wrap:anywhere] has-checked:border-primary has-checked:bg-muted",
+        full && "border-dashed bg-muted text-muted-foreground",
       )}
     >
-      <input
-        type="radio"
-        name={name}
-        className={radioClass}
-        disabled={full}
-        checked={checked}
-        onChange={onChange}
-        {...aria}
-      />
-      <span className="flex flex-1 flex-col gap-2">
-        {option.photoUrl && (
-          // 完整的小圖，不裁切、不能點開。替代文字用午餐名稱。公開網址不走圖片最佳化。
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={option.photoUrl} alt={option.name} className="max-h-40 max-w-full object-contain" />
+      <label
+        className={cn(
+          "flex min-h-(--button-min-height) cursor-pointer items-center gap-3 px-4 py-3 has-checked:font-semibold",
+          full && "cursor-not-allowed",
         )}
-        <span>{option.name}</span>
-        {speaker && <span className="font-normal">{t.register.speaker(speaker)}</span>}
-        {option.description && <span className="font-normal">{option.description}</span>}
-        {note && <span className="font-normal">{note}</span>}
-      </span>
-      {full && <span className="shrink-0 font-bold">{t.register.full}</span>}
-    </label>
+      >
+        <input
+          type="radio"
+          name={name}
+          className={radioClass}
+          disabled={full}
+          checked={checked}
+          onChange={onChange}
+          {...aria}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-2">
+          {option.photoUrl && (
+            // 完整的小圖，不裁切、不能點開。替代文字用午餐名稱。公開網址不走圖片最佳化。
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={option.photoUrl} alt={option.name} className="max-h-40 max-w-full object-contain" />
+          )}
+          <span>{option.name}</span>
+          {speaker && <span className="font-normal">{t.register.speaker(speaker)}</span>}
+          {option.description && !collapsed && <span className="font-normal">{option.description}</span>}
+          {note && <span className="font-normal">{note}</span>}
+        </span>
+        {full && <span className="shrink-0 font-bold">{t.register.full}</span>}
+      </label>
+      {collapsed && (
+        <details className="group px-4 pb-3 pl-13">
+          <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-2 font-semibold underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">{t.register.showDescription}</span>
+            <span className="hidden group-open:inline">{t.register.hideDescription}</span>
+            <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <p className="whitespace-pre-line pt-1">{option.description}</p>
+        </details>
+      )}
+    </div>
   );
 }
 
