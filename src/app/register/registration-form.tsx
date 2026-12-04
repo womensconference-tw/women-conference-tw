@@ -114,6 +114,8 @@ const textInputClass =
 const choiceClass =
   "flex min-h-(--button-min-height) cursor-pointer items-center gap-3 rounded-lg border-2 border-input px-4 py-3 has-checked:border-primary has-checked:bg-muted has-checked:font-semibold";
 const radioClass = "size-6 shrink-0 accent-primary";
+/** 選項裡的小標籤（「講師」「課程說明」）：粗體、拉開字距、稍淡，和後面的內容分開；英文用大寫。字級仍是內文大小。 */
+const choiceTagClass = "font-bold uppercase tracking-widest text-foreground/75";
 
 /**
  * 報名表：基本資料 → 選場地 → 選課程 → 午餐與服務 → 肖像權同意與確認 → 完成頁。
@@ -657,7 +659,8 @@ function pairNote(course: CourseOption, sessions: SessionOption[], t: Messages):
 
 /**
  * 一個可能額滿的單選選項（課程、午餐）：額滿時標示「已額滿」、不能選。speaker 是課程的講師，note 是額外的說明。
- * collapseDescription 時（課程）說明先收起來，按「展開說明」才看得到，讓手機上的選項保持精簡。
+ * collapseDescription 時（課程）說明先收起來，按「課程說明 展開」才看得到，讓手機上的選項保持精簡。
+ * 課名最大最粗；「講師」「課程說明」是小標籤，內容用一般字。選了以後只換外框和底色，字的粗細不變。
  * 說明放在 label 外面，按展開、收起不會順便選到這個選項。很長、不斷行的文字會自動換行，不會把框撐寬。
  */
 function LimitedChoice({
@@ -688,12 +691,12 @@ function LimitedChoice({
     <div
       className={cn(
         "flex min-w-0 flex-col rounded-lg border-2 border-input [overflow-wrap:anywhere] has-checked:border-primary has-checked:bg-muted",
-        full && "border-dashed bg-muted text-muted-foreground",
+        full && "border-dashed bg-muted text-foreground/75",
       )}
     >
       <label
         className={cn(
-          "flex min-h-(--button-min-height) cursor-pointer items-center gap-3 px-4 py-3 has-checked:font-semibold",
+          "flex min-h-(--button-min-height) cursor-pointer items-center gap-3 px-4 py-3",
           full && "cursor-not-allowed",
         )}
       >
@@ -712,21 +715,33 @@ function LimitedChoice({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={option.photoUrl} alt={option.name} className="max-h-40 max-w-full object-contain" />
           )}
-          <span>{option.name}</span>
-          {speaker && <span className="font-normal">{t.register.speaker(speaker)}</span>}
-          {option.description && !collapsed && <span className="font-normal">{option.description}</span>}
-          {note && <span className="font-normal">{note}</span>}
+          <span className="text-lead font-bold">{option.name}</span>
+          {speaker && (
+            <span className="flex flex-wrap items-baseline gap-x-3">
+              <span className={choiceTagClass}>{t.register.speakerLabel}</span>
+              <span className="font-medium">{speaker}</span>
+            </span>
+          )}
+          {option.description && !collapsed && <span>{option.description}</span>}
+          {note && <span>{note}</span>}
         </span>
-        {full && <span className="shrink-0 font-bold">{t.register.full}</span>}
+        {full && (
+          <span className="shrink-0 rounded-md border-2 border-current px-2 font-bold tracking-wider">{t.register.full}</span>
+        )}
       </label>
       {collapsed && (
         <details className="group px-4 pb-3 pl-13">
-          <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-2 font-semibold underline underline-offset-4 [&::-webkit-details-marker]:hidden">
-            <span className="group-open:hidden">{t.register.showDescription}</span>
-            <span className="hidden group-open:inline">{t.register.hideDescription}</span>
-            <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+          <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+            <span className={choiceTagClass}>{t.register.descriptionLabel}</span>
+            <span className="flex items-center gap-1 font-medium underline underline-offset-4">
+              <span className="group-open:hidden">{t.register.showDescription}</span>
+              <span className="hidden group-open:inline">{t.register.hideDescription}</span>
+              <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+            </span>
           </summary>
-          <p className="whitespace-pre-line pt-1">{option.description}</p>
+          <p className="whitespace-pre-line rounded-md border border-input bg-background px-4 py-3 leading-relaxed">
+            {option.description}
+          </p>
         </details>
       )}
     </div>

@@ -33,7 +33,6 @@ describe("介面文字對照檔", () => {
     "landing.conferenceStartsAt": ["SAMPLE_START"],
     "register.choirWithPart": ["SAMPLE_PART"],
     "register.pairedWith": ["SAMPLE_SESSION", "SAMPLE_COURSE"],
-    "register.speaker": ["SAMPLE_SPEAKER"],
     "register.stepProgress": [2, 3, "SAMPLE_STEP"],
     "register.wardsOf": ["SAMPLE_STAKE"],
     "register.wardWithStake": ["SAMPLE_WARD", "SAMPLE_STAKE"],

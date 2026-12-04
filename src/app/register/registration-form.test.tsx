@@ -157,7 +157,7 @@ describe("課程的講師", () => {
 
     await user.click(button("修改課程"));
 
-    expect(radio("上午", /^拼布/).closest("label")!.textContent).toContain("講師：黃蘋 姐妹");
+    expect(radio("上午", /^拼布/).closest("label")!.textContent).toMatch(/講師\s*黃蘋 姐妹/);
     expect(radio("上午", /^插花/).closest("label")!.textContent).not.toContain("講師");
   });
 });
@@ -182,24 +182,24 @@ describe("課程的說明", () => {
   };
   const selected = () => [radio("上午", /^拼布/).checked, radio("上午", /^插花/).checked];
 
-  it("說明先收起來；按「展開說明」才看得到、按「收起說明」收回，每次展開收起都不會改到選的課", async () => {
+  it("說明先收起來；按「展開」才看得到、按「收起」收回，每次展開收起都不會改到選的課", async () => {
     const user = userEvent.setup();
     render(<RegistrationForm locale="zh" options={withDescription} edit={edit} />);
     await user.click(button("修改課程"));
 
     // 選項的名稱仍有課名和講師，說明不算在裡面。
-    expect(radio("上午", /^插花\s*講師：黃蘋 姐妹$/)).toBeTruthy();
+    expect(radio("上午", /^插花\s*講師\s*黃蘋 姐妹$/)).toBeTruthy();
 
     const details = screen.getByText("帶一把剪刀").closest("details")!;
     expect(details.open).toBe(false);
-    expect(within(group("上午")).queryAllByText("展開說明")).toHaveLength(1);
+    expect(within(group("上午")).queryAllByText("展開")).toHaveLength(1);
     expect(selected()).toEqual([true, false]);
 
-    await user.click(within(details).getByText("展開說明"));
+    await user.click(within(details).getByText("展開"));
     expect(details.open).toBe(true);
     expect(selected()).toEqual([true, false]);
 
-    await user.click(within(details).getByText("收起說明"));
+    await user.click(within(details).getByText("收起"));
     expect(details.open).toBe(false);
     expect(selected()).toEqual([true, false]);
   });
@@ -210,7 +210,7 @@ describe("課程的說明", () => {
     await user.click(button("修改課程"));
 
     const details = screen.getByText("材料費另計").closest("details")!;
-    await user.click(within(details).getByText("展開說明"));
+    await user.click(within(details).getByText("展開"));
     expect(details.open).toBe(true);
 
     const wreath = radio("午后動態", /^手作花圈/);
