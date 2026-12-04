@@ -691,7 +691,7 @@ function LimitedChoice({
     <div
       className={cn(
         "flex min-w-0 flex-col rounded-lg border-2 border-input [overflow-wrap:anywhere] has-checked:border-primary has-checked:bg-muted",
-        full && "border-dashed bg-muted text-muted-foreground",
+        full && "border-dashed bg-muted text-foreground/75",
       )}
     >
       <label
