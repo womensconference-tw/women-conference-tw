@@ -163,34 +163,61 @@ describe("課程的講師", () => {
 });
 
 describe("課程的說明", () => {
-  it("說明先收起來；按「展開說明」才看得到、按「收起說明」收回，展開收起都不會選到這門課", async () => {
-    const user = userEvent.setup();
-    const withDescription: RegistrationOptions = {
-      ...options,
-      venues: options.venues.map((venue) => ({
-        ...venue,
-        sessions: venue.sessions.map((session) => ({
-          ...session,
-          courses: session.courses.map((option) =>
-            option.id === FLOWERS ? { ...option, description: "帶一把剪刀" } : option,
-          ),
-        })),
+  // 插花有說明和講師；手作花圈有說明但已額滿。
+  const withDescription: RegistrationOptions = {
+    ...options,
+    venues: options.venues.map((venue) => ({
+      ...venue,
+      sessions: venue.sessions.map((session) => ({
+        ...session,
+        courses: session.courses.map((option) =>
+          option.id === FLOWERS
+            ? { ...option, description: "帶一把剪刀", speaker: "黃蘋 姐妹" }
+            : option.id === WREATH
+              ? { ...option, description: "材料費另計", isFull: true }
+              : option,
+        ),
       })),
-    };
+    })),
+  };
+  const selected = () => [radio("上午", /^拼布/).checked, radio("上午", /^插花/).checked];
+
+  it("說明先收起來；按「展開說明」才看得到、按「收起說明」收回，每次展開收起都不會改到選的課", async () => {
+    const user = userEvent.setup();
     render(<RegistrationForm locale="zh" options={withDescription} edit={edit} />);
     await user.click(button("修改課程"));
+
+    // 選項的名稱仍有課名和講師，說明不算在裡面。
+    expect(radio("上午", /^插花\s*講師：黃蘋 姐妹$/)).toBeTruthy();
 
     const details = screen.getByText("帶一把剪刀").closest("details")!;
     expect(details.open).toBe(false);
     expect(within(group("上午")).queryAllByText("展開說明")).toHaveLength(1);
+    expect(selected()).toEqual([true, false]);
 
     await user.click(within(details).getByText("展開說明"));
     expect(details.open).toBe(true);
+    expect(selected()).toEqual([true, false]);
+
     await user.click(within(details).getByText("收起說明"));
     expect(details.open).toBe(false);
+    expect(selected()).toEqual([true, false]);
+  });
 
-    expect(radio("上午", /^插花/).checked).toBe(false);
-    expect(radio("上午", /^拼布/).checked).toBe(true);
+  it("額滿的課程也能展開說明，但仍不能選", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm locale="zh" options={withDescription} edit={edit} />);
+    await user.click(button("修改課程"));
+
+    const details = screen.getByText("材料費另計").closest("details")!;
+    await user.click(within(details).getByText("展開說明"));
+    expect(details.open).toBe(true);
+
+    const wreath = radio("午后動態", /^手作花圈/);
+    expect(wreath.disabled).toBe(true);
+    await user.click(wreath);
+    expect(wreath.checked).toBe(false);
+    expect(radio("午后動態", /^健行/).checked).toBe(true);
   });
 });
 
