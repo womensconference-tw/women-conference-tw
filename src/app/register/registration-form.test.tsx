@@ -162,6 +162,38 @@ describe("課程的講師", () => {
   });
 });
 
+describe("課程的說明", () => {
+  it("說明先收起來；按「展開說明」才看得到、按「收起說明」收回，展開收起都不會選到這門課", async () => {
+    const user = userEvent.setup();
+    const withDescription: RegistrationOptions = {
+      ...options,
+      venues: options.venues.map((venue) => ({
+        ...venue,
+        sessions: venue.sessions.map((session) => ({
+          ...session,
+          courses: session.courses.map((option) =>
+            option.id === FLOWERS ? { ...option, description: "帶一把剪刀" } : option,
+          ),
+        })),
+      })),
+    };
+    render(<RegistrationForm locale="zh" options={withDescription} edit={edit} />);
+    await user.click(button("修改課程"));
+
+    const details = screen.getByText("帶一把剪刀").closest("details")!;
+    expect(details.open).toBe(false);
+    expect(within(group("上午")).queryAllByText("展開說明")).toHaveLength(1);
+
+    await user.click(within(details).getByText("展開說明"));
+    expect(details.open).toBe(true);
+    await user.click(within(details).getByText("收起說明"));
+    expect(details.open).toBe(false);
+
+    expect(radio("上午", /^插花/).checked).toBe(false);
+    expect(radio("上午", /^拼布/).checked).toBe(true);
+  });
+});
+
 describe("午餐的說明與照片", () => {
   function lunchOptions(): RegistrationOptions {
     return {

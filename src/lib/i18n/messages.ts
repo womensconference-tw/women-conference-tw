@@ -81,6 +81,8 @@ const zh = {
     full: "已額滿",
     noCourse: "不選課",
     speaker: (name: string) => `講師：${name}`,
+    showDescription: "展開說明",
+    hideDescription: "收起說明",
     pairedWith: (session: string, course: string) => `兩堂連續的課：選這堂會一起選${session}的「${course}」。`,
     sessionAllFull: "這個場次的課程都額滿了。可以選「不選課」，或回上一步改選其他場地。",
     lunchLabel: "午餐",
@@ -339,6 +341,8 @@ const en = {
     full: "Full",
     noCourse: "No class",
     speaker: (name: string) => `Speaker: ${name}`,
+    showDescription: "Show details",
+    hideDescription: "Hide details",
     pairedWith: (session: string, course: string) =>
       `Two-part class: choosing it also chooses "${course}" in ${session}.`,
     sessionAllFull:
