@@ -58,13 +58,24 @@ export const REGION_LABELS: Record<Region, string> = {
   south: "南區",
 };
 
+/** 表單上「全區」的值。不用空字串，免得沒選區（空字串）被當成全區、放大看得到的範圍。 */
+export const ALL_REGIONS = "all";
+
+/**
+ * 表單送來的區：「全區」是 null，其他照送。沒選（空字串）或不認得的區也照送，
+ * 由範圍檢查與資料庫擋下（scope_invalid）。
+ */
+export function regionFromForm(value: string): Region | null {
+  return value === ALL_REGIONS ? null : (value as Region);
+}
+
 export type StaffMember = {
   userId: string;
   email: string;
   /** 由總管理員填；舊帳號可能還沒填（null）。 */
   name: string | null;
   role: StaffRole;
-  /** 負責的區；總管理員與全區的報報組為 null。 */
+  /** 負責的區；總管理員與全區的課務組、報報組為 null。 */
   region: Region | null;
 };
 
@@ -181,14 +192,13 @@ function nameValid(name: string): boolean {
   return trimmed !== "" && [...trimmed].length <= NAME_MAX_LENGTH;
 }
 
-// 與資料庫 check_staff_scope 同一套規則：總管理員不分區，課務組一定要有一區，報報組一區或全區。
+// 與資料庫 check_staff_scope 同一套規則：總管理員不分區，課務組、報報組一區或全區。
 function scopeShapeValid({ role, region }: StaffScope): boolean {
   if (region !== null && !REGIONS.includes(region)) return false;
   switch (role) {
     case "admin":
       return region === null;
     case "course_team":
-      return region !== null;
     case "registration_team":
       return true;
     default:

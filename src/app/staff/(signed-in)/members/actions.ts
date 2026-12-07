@@ -5,7 +5,7 @@ import {
   addStaffMember,
   removeStaffMember,
   updateStaffMember,
-  type Region,
+  regionFromForm,
   type StaffProfile,
   type StaffResult,
   type StaffRole,
@@ -45,10 +45,10 @@ export async function removeMember(formData: FormData) {
   done(result, "removed");
 }
 
-// 總管理員不分區，送來了也不用。不認得的角色或區照送，由資料庫擋下。
+// 總管理員不分區，送來了也不用。不認得的角色或區、沒選區照送，由資料庫擋下。
 function profileFrom(formData: FormData): StaffProfile {
   const role = String(formData.get("role") ?? "") as StaffRole;
-  const region = (String(formData.get("region") ?? "") || null) as Region | null;
+  const region = regionFromForm(String(formData.get("region") ?? ""));
   return { name: String(formData.get("name") ?? ""), role, region: role === "admin" ? null : region };
 }
 

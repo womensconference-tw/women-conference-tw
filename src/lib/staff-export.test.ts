@@ -24,7 +24,7 @@ let dayaMorningId: string;
  * 支聯會北區台北（新店支會）、中區台中（大雅支會）。
  * 報名：王一（金華、新店，拼布＋插花、便當、要手冊）、王二（金華、中區大雅支會，唱歌、跨區）、
  * 王三（大雅、北區新店支會，烘焙、跨區）、王四（大雅、大雅支會，沒選課）、王五（金華、新店，已取消）。
- * 工作人員：總管理員、北區課務組、北區報報組、全區報報組。
+ * 工作人員：總管理員、北區課務組、北區報報組、全區報報組、全區課務組。
  */
 beforeEach(async ({ task }) => {
   const current = must(await admin.from("conferences").select("id").eq("is_current", true));
@@ -198,6 +198,7 @@ beforeEach(async ({ task }) => {
     ["course@example.com", { role: "course_team", region: "north" }],
     ["report@example.com", { role: "registration_team", region: "north" }],
     ["everywhere@example.com", { role: "registration_team", region: null }],
+    ["allcourse@example.com", { role: "course_team", region: null }],
   ] as const) {
     const user = must(await admin.auth.admin.createUser({ email, email_confirm: true })).user;
     must(await admin.from("staff_members").insert({ user_id: user.id, ...scope }));
@@ -292,6 +293,13 @@ describe("名牌 CSV", () => {
     expect(byHeader(rows, "王一")["第一場次教室"]).toBe("201");
   });
 
+  it("全區課務組匯出全部，看得到每一區的教室", async () => {
+    const rows = await rowsFor("allcourse@example.com", "badges");
+    expect(names(rows)).toEqual(["王一", "王二", "王三", "王四"]);
+    expect(byHeader(rows, "王一")["第一場次教室"]).toBe("201");
+    expect(byHeader(rows, "王三")["第一場次教室"]).toBe("A1");
+  });
+
   it("報報組看不到教室，不能匯出名牌", async () => {
     for (const email of ["report@example.com", "everywhere@example.com"]) {
       expect(await exportStaffCsv(await signedInClient(email), "badges", 2099)).toEqual({
@@ -314,8 +322,8 @@ describe("範圍內名單 CSV", () => {
     expect(names(await rowsFor("report@example.com", "roster"))).toEqual(["王一", "王五", "王二", "王三"]);
   });
 
-  it("全區報報組：全部", async () => {
-    expect(names(await rowsFor("everywhere@example.com", "roster"))).toEqual(["王一", "王五", "王二", "王三", "王四"]);
+  it.each(["everywhere@example.com", "allcourse@example.com"])("全區報報組、全區課務組：全部（%s）", async (email) => {
+    expect(names(await rowsFor(email, "roster"))).toEqual(["王一", "王五", "王二", "王三", "王四"]);
   });
 
   it("有聯絡電話、支聯會支會、跨區與各場次課程，沒有 Email 等完整名單才有的欄位", async () => {
@@ -351,8 +359,8 @@ describe("完整名單與支聯會簡表", () => {
     ]);
   });
 
-  it("不是總管理員（包括全區報報組）不能匯出完整名單與支聯會簡表", async () => {
-    for (const email of ["course@example.com", "report@example.com", "everywhere@example.com"]) {
+  it("不是總管理員（包括全區報報組、全區課務組）不能匯出完整名單與支聯會簡表", async () => {
+    for (const email of ["course@example.com", "report@example.com", "everywhere@example.com", "allcourse@example.com"]) {
       const supabase = await signedInClient(email);
       for (const kind of ["full_roster", "stake_summary"] as const) {
         expect(await exportStaffCsv(supabase, kind, 2099)).toEqual({ ok: false, error: "not_allowed" });

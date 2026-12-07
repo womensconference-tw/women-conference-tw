@@ -18,7 +18,7 @@ let dayaWardId: string;
 
 /*
  * 每個測試都有一個報名中的 2099 年度大會，兩個場地（北區金華、中區大雅）、兩個支聯會（北區台北、中區台中）各一個支會，
- * 以及四位工作人員：總管理員、北區課務組、北區報報組、全區報報組。測完全部刪掉、復原原本的目前年度。
+ * 以及五位工作人員：總管理員、北區課務組、北區報報組、全區報報組、全區課務組。測完全部刪掉、復原原本的目前年度。
  */
 beforeEach(async () => {
   const current = must(await admin.from("conferences").select("id").eq("is_current", true));
@@ -84,6 +84,7 @@ beforeEach(async () => {
     ["course@example.com", { role: "course_team", region: "north" }],
     ["report@example.com", { role: "registration_team", region: "north" }],
     ["everywhere@example.com", { role: "registration_team", region: null }],
+    ["allcourse@example.com", { role: "course_team", region: null }],
   ] as const) {
     const user = must(await admin.auth.admin.createUser({ email, email_confirm: true })).user;
     must(await admin.from("staff_members").insert({ user_id: user.id, ...scope }));
@@ -167,10 +168,10 @@ describe("後台報名名單的角色範圍", () => {
     expect(direct).toEqual([{ name: "大雅台北" }]);
   });
 
-  it("全區的報報組讀得到所有報名", async () => {
+  it.each(["everywhere@example.com", "allcourse@example.com"])("全區的報報組、課務組讀得到所有報名（%s）", async (email) => {
     await seedGrid();
 
-    expect(await names(await signedInClient("everywhere@example.com"))).toEqual([
+    expect(await names(await signedInClient(email))).toEqual([
       "大雅台中",
       "大雅台北",
       "金華台中",
@@ -178,7 +179,7 @@ describe("後台報名名單的角色範圍", () => {
     ]);
   });
 
-  it.each(["course@example.com", "report@example.com", "everywhere@example.com"])(
+  it.each(["course@example.com", "report@example.com", "everywhere@example.com", "allcourse@example.com"])(
     "課務組、報報組改不了任何報名資料，包括自己範圍內的（%s）",
     async (email) => {
       const id = await seed({ name: "金華台北", venue: "jinhua", stake: "taipei" });
