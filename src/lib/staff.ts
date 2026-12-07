@@ -58,6 +58,17 @@ export const REGION_LABELS: Record<Region, string> = {
   south: "南區",
 };
 
+/** 表單上「全區」的值。不用空字串，免得沒選區（空字串）被當成全區、放大看得到的範圍。 */
+export const ALL_REGIONS = "all";
+
+/**
+ * 表單送來的區：「全區」是 null，其他照送。沒選（空字串）或不認得的區也照送，
+ * 由範圍檢查與資料庫擋下（scope_invalid）。
+ */
+export function regionFromForm(value: string): Region | null {
+  return value === ALL_REGIONS ? null : (value as Region);
+}
+
 export type StaffMember = {
   userId: string;
   email: string;

@@ -6,6 +6,7 @@ import {
   addStaffMember,
   getStaffMember,
   listStaffMembers,
+  regionFromForm,
   removeStaffMember,
   requestSignInLink,
   updateStaffMember,
@@ -173,6 +174,17 @@ describe("工作人員帳號", () => {
     expect(data.users.map((user) => user.email)).not.toContain("friend@example.com");
     await expect(listStaffMembers(report)).rejects.toThrow();
   });
+
+  it.each(["course_team", "registration_team"] as const)(
+    "表單沒選區（空字串）時擋下，不會變成全區（%s）",
+    async (role) => {
+      const result = await add(headAdmin, { email: "blank@example.com", name: "測試姊妹", role, region: regionFromForm("") });
+
+      expect(result).toEqual({ ok: false, error: "scope_invalid" });
+      expect(regionFromForm("all")).toBeNull();
+      expect(regionFromForm("north")).toBe("north");
+    },
+  );
 
   it.each([
     ["課務組選了不認得的區", { role: "course_team", region: "east" }],
