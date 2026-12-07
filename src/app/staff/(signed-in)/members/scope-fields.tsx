@@ -6,7 +6,7 @@ import { inputClass } from "../../ui";
 
 /**
  * 角色與負責的區。總管理員不分區：選了總管理員時區的選單停用、不送出，
- * 免得看起來像報報組的「全區」。課務組要選一區，報報組選一區或全區。
+ * 免得看起來像課務組、報報組的「全區」。課務組、報報組選一區或全區。
  */
 export function ScopeFields({ role: initialRole, region }: { role?: StaffRole; region?: Region | null }) {
   const [role, setRole] = useState<StaffRole>(initialRole ?? "course_team");
@@ -36,10 +36,8 @@ export function ScopeFields({ role: initialRole, region }: { role?: StaffRole; r
             <option value="">總管理員不分區</option>
           </select>
         ) : (
-          <select name="region" defaultValue={region ?? ""} required={role === "course_team"} className={inputClass}>
-            <option value="" disabled={role === "course_team"}>
-              {role === "course_team" ? "請選擇" : "全區"}
-            </option>
+          <select name="region" defaultValue={region ?? ""} className={inputClass}>
+            <option value="">全區</option>
             {REGIONS.map((candidate) => (
               <option key={candidate} value={candidate}>
                 {REGION_LABELS[candidate]}
@@ -48,7 +46,7 @@ export function ScopeFields({ role: initialRole, region }: { role?: StaffRole; r
           </select>
         )}
         <span className="text-sm text-muted-foreground">
-          {isAdmin ? "總管理員看得到全部、可以修改。" : "課務組要選一區；報報組可以選一區或全區。"}
+          {isAdmin ? "總管理員看得到全部、可以修改。" : "課務組、報報組可以選一區或全區，都只能看、不能改。"}
         </span>
       </label>
     </div>

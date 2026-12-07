@@ -23,7 +23,7 @@ const ERRORS: Record<string, string> = {
   email_invalid: "Email 格式不對，請再檢查一次。",
   name_invalid: "請填名字，最多 50 個字。",
   not_admin: "只有總管理員能管理工作人員帳號。",
-  scope_invalid: "課務組要選一區；總管理員不分區。",
+  scope_invalid: "角色或負責的區不正確：總管理員不分區，課務組、報報組選一區或全區。",
   already_staff: "這個 Email 已經是工作人員了。",
   last_admin: "至少要留一位總管理員，請先新增另一位總管理員。",
   staff_not_found: "找不到這位工作人員，可能已經被移除。",

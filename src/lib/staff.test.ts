@@ -143,19 +143,16 @@ describe("工作人員帳號", () => {
     expect(await getStaffMember(self)).toMatchObject({ name: "原本的名字" });
   });
 
-  it("報報組可以負責一區或全區", async () => {
-    expect(await add(headAdmin, { email: "north@example.com", name: "測試姊妹", role: "registration_team", region: "north" })).toEqual({
+  it.each(["course_team", "registration_team"] as const)("課務組、報報組都可以負責一區或全區（%s）", async (role) => {
+    expect(await add(headAdmin, { email: "north@example.com", name: "測試姊妹", role, region: "north" })).toEqual({
       ok: true,
     });
-    expect(await add(headAdmin, { email: "all@example.com", name: "測試姊妹", role: "registration_team", region: null })).toEqual({
+    expect(await add(headAdmin, { email: "all@example.com", name: "測試姊妹", role, region: null })).toEqual({
       ok: true,
     });
 
-    expect(await getStaffMember(await signedInClient("north@example.com"))).toMatchObject({ region: "north" });
-    expect(await getStaffMember(await signedInClient("all@example.com"))).toMatchObject({
-      role: "registration_team",
-      region: null,
-    });
+    expect(await getStaffMember(await signedInClient("north@example.com"))).toMatchObject({ role, region: "north" });
+    expect(await getStaffMember(await signedInClient("all@example.com"))).toMatchObject({ role, region: null });
   });
 
   it("有登入帳號但不在工作人員名單裡的人不是工作人員；沒登入的訪客也不是", async () => {
@@ -178,7 +175,7 @@ describe("工作人員帳號", () => {
   });
 
   it.each([
-    ["課務組沒有選區", { role: "course_team", region: null }],
+    ["課務組選了不認得的區", { role: "course_team", region: "east" }],
     ["總管理員選了區", { role: "admin", region: "north" }],
     ["不認得的區", { role: "registration_team", region: "east" }],
   ] as const)("角色和負責範圍不相符時不能新增，也不留下登入帳號：%s", async (_, scope) => {
@@ -191,7 +188,7 @@ describe("工作人員帳號", () => {
 
   it("資料庫也擋下角色和負責範圍不相符的寫入", async () => {
     for (const [role, region] of [
-      ["course_team", null],
+      ["course_team", "east"],
       ["admin", "north"],
       ["registration_team", "east"],
     ]) {
@@ -262,6 +259,8 @@ describe("工作人員帳號", () => {
 
     await sneaky.from("staff_members").update({ role: "admin", region: null }).eq("user_id", userId);
     await sneaky.from("staff_members").update({ role: "registration_team", region: null }).eq("user_id", userId);
+    await sneaky.from("staff_members").update({ region: null }).eq("user_id", userId);
+    await sneaky.rpc("update_staff_member", { p_user_id: userId, p_name: "測試", p_role: "course_team", p_region: null });
     await sneaky.rpc("update_staff_member", { p_user_id: userId, p_name: "測試", p_role: "admin", p_region: null });
 
     expect(await getStaffMember(sneaky)).toMatchObject({ role: "course_team", region: "north" });

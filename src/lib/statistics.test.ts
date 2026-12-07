@@ -29,7 +29,7 @@ let dayaLunchId: string;
  * 每個測試都有一個報名中的 2099 年度大會：
  * - 北區金華：上午場次有拼布（容量 40）、唱歌（不限人數）兩門課；午餐便當（限量 30）、素食（不限）。
  * - 中區大雅：上午場次一門課（容量 20）、一種午餐。
- * 支聯會北區台北（新店、板橋支會）、中區台中（大雅支會），以及總管理員、北區課務組、北區報報組、全區報報組。
+ * 支聯會北區台北（新店、板橋支會）、中區台中（大雅支會），以及總管理員、北區課務組、北區報報組、全區報報組、全區課務組。
  * 測完全部刪掉、復原原本的目前年度。
  */
 beforeEach(async () => {
@@ -149,6 +149,7 @@ beforeEach(async () => {
     ["course@example.com", { role: "course_team", region: "north" }],
     ["report@example.com", { role: "registration_team", region: "north" }],
     ["everywhere@example.com", { role: "registration_team", region: null }],
+    ["allcourse@example.com", { role: "course_team", region: null }],
   ] as const) {
     const user = must(await admin.auth.admin.createUser({ email, email_confirm: true })).user;
     must(await admin.from("staff_members").insert({ user_id: user.id, ...scope }));
@@ -376,9 +377,9 @@ describe("後台統計", () => {
     expect(statistics.services.setup).toBe(2);
   });
 
-  it("全區的報報組算全部", async () => {
+  it.each(["everywhere@example.com", "allcourse@example.com"])("全區的報報組、課務組算全部（%s）", async (email) => {
     await seedMix();
-    const statistics = await getStatistics(await signedInClient("everywhere@example.com"), conferenceId);
+    const statistics = await getStatistics(await signedInClient(email), conferenceId);
 
     expect(statistics.total).toBe(6);
     expect(venue(statistics, dayaId).count).toBe(2);
@@ -475,7 +476,7 @@ describe("統計頁列出的場地", () => {
     { id: "s", region: "south" as const, count: 0 },
   ];
 
-  it("總管理員與全區的報報組看全部場地", () => {
+  it("總管理員與全區的報報組、課務組看全部場地，不標示只計本區支聯會", () => {
     expect(venuesInView(venues, { role: "admin", region: null }).map((item) => [item.id, item.partial])).toEqual([
       ["n", false],
       ["c", false],
@@ -485,6 +486,11 @@ describe("統計頁列出的場地", () => {
       "n",
       "c",
       "s",
+    ]);
+    expect(venuesInView(venues, { role: "course_team", region: null }).map((item) => [item.id, item.partial])).toEqual([
+      ["n", false],
+      ["c", false],
+      ["s", false],
     ]);
   });
 
