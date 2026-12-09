@@ -50,6 +50,9 @@ export type ItemInput = {
   /** 課程的講師；空白表示不顯示。 */
   speakerZh?: string;
   speakerEn?: string;
+  /** 場地的志工、即席唱詩班 LINE 群組連結；空白是清空，沒給（undefined）是不動。 */
+  volunteerLineUrl?: string;
+  choirLineUrl?: string;
 };
 
 export type ProgrammeError =
@@ -60,6 +63,7 @@ export type ProgrammeError =
   | "position_invalid"
   | "classroom_invalid"
   | "classroom_en_without_zh"
+  | "line_url_invalid"
   | "in_use"
   | "programme_locked"
   | "course_pair_invalid"
@@ -71,6 +75,18 @@ export type ProgrammeResult = { ok: true } | { ok: false; error: ProgrammeError 
 
 /** 教室（中文、英文）最多幾個字，和資料庫 course_classrooms_classroom_valid、classroom_en_valid 一致。 */
 const CLASSROOM_MAX_LENGTH = 50;
+
+/**
+ * LINE 群組連結：空白是沒有（null），https://line.me/ 開頭的網址照存（網域統一成小寫），其他的不接受（undefined）。
+ * 和資料庫 venues_volunteer_line_url_valid、venues_choir_line_url_valid 一致。
+ */
+export function parseLineUrl(raw: string): string | null | undefined {
+  const value = trimBlank(raw);
+  if (value === "") return null;
+  // 不能有空白或控制字元（\s 不含全部的控制字元，另外列出）。
+  const match = /^https:\/\/line\.me\/([^\s\x00-\x1f\x7f-\x9f]+)$/i.exec(value);
+  return match ? `https://line.me/${match[1]}` : undefined;
+}
 
 /** 名額：空白是不限（null），正整數是上限，其他的不接受（undefined）。 */
 export function parseCapacity(raw: string): number | null | undefined {
@@ -107,6 +123,16 @@ export async function saveItem(
     return { ok: false, error: "classroom_invalid" };
   }
   if (classroomEn && !classroom) return { ok: false, error: "classroom_en_without_zh" };
+  const lineUrls: Record<string, string | null> = {};
+  for (const [column, raw] of [
+    ["volunteer_line_url", input.volunteerLineUrl],
+    ["choir_line_url", input.choirLineUrl],
+  ] as const) {
+    if (input.kind !== "venue" || raw === undefined) continue;
+    const url = parseLineUrl(raw);
+    if (url === undefined) return { ok: false, error: "line_url_invalid" };
+    lineUrls[column] = url;
+  }
 
   if (!validIds(input.id, input.conferenceId, input.parentId)) return { ok: false, error: "not_found" };
   const admin = await ensureAdmin(supabase);
@@ -139,7 +165,7 @@ export async function saveItem(
   };
   if (input.kind === "venue") {
     // 地址與場地特色只給舊首頁用，後台不再編輯，存場地時不動（資料留著，ADR 0012）。
-    Object.assign(values, { region });
+    Object.assign(values, { region, ...lineUrls });
   } else if (input.kind === "lunch") {
     Object.assign(values, {
       description_zh: text(input.descriptionZh),
@@ -272,6 +298,9 @@ function failure(error: PostgrestError): { ok: false; error: ProgrammeError } {
     // 有報名（包括已取消的）指向它，外鍵擋下刪除。
     case error.code === "23503" && /registration/.test(error.message):
       return { ok: false, error: "in_use" };
+    // 和這裡的檢查不完全一樣的少數字元，由資料庫擋下。
+    case error.code === "23514" && /venues_(volunteer|choir)_line_url_valid/.test(error.message):
+      return { ok: false, error: "line_url_invalid" };
     case error.message === "not_admin":
     case error.code === "42501":
       return { ok: false, error: "not_admin" };
@@ -314,6 +343,9 @@ export type ProgrammeSession = ProgrammeItem & { courses: ProgrammeCourse[] };
 
 export type ProgrammeVenue = ProgrammeItem & {
   region: Region;
+  /** 志工、即席唱詩班 LINE 群組連結（確認信用）；沒填是 null。 */
+  volunteerLineUrl: string | null;
+  choirLineUrl: string | null;
   sessions: ProgrammeSession[];
   lunchOptions: ProgrammeLunch[];
 };
@@ -341,7 +373,7 @@ export async function getProgramme(supabase: SupabaseClient, venueId?: string): 
   let venueQuery = supabase
       .from("venues")
       .select(
-        `id, position, region, name_zh, name_en,
+        `id, position, region, name_zh, name_en, volunteer_line_url, choir_line_url,
         sessions(id, position, name_zh, name_en, courses(
           ${option}, title_zh, title_en, speaker_zh, speaker_en, course_classrooms(classroom, classroom_en)
         )),
@@ -398,6 +430,8 @@ export async function getProgramme(supabase: SupabaseClient, venueId?: string): 
       nameZh: venue.name_zh,
       nameEn: venue.name_en,
       region: venue.region,
+      volunteerLineUrl: venue.volunteer_line_url,
+      choirLineUrl: venue.choir_line_url,
       sessions: venue.sessions.map((session) => ({
         id: session.id,
         position: session.position,

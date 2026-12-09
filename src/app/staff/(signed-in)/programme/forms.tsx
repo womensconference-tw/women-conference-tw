@@ -26,6 +26,7 @@ export const ERRORS: Record<ProgrammeError, string> = {
   position_invalid: "排序要填整數。",
   classroom_invalid: "教室最多 50 個字（中文、英文都是）。",
   classroom_en_without_zh: "填了教室（英文）也要填教室（中文）。",
+  line_url_invalid: "LINE 群組連結要是 https://line.me/ 開頭的網址（在 LINE 群組的「邀請」裡複製），中間不能有空白。不用的話請留空白。",
   in_use:
     "已經有人報名選了這一項（包括已取消的報名），不能刪除，報名紀錄才不會少了它。請先處理這些報名。",
   programme_locked: "報名已經開放，不能再新增、刪除或換時段；只能修正文字、調整名額、排序與教室，以及停止報名。午餐照片仍可更換或拿掉。",
@@ -87,6 +88,44 @@ export function RegionField({ region }: { region?: Region }) {
         ))}
       </select>
     </label>
+  );
+}
+
+/**
+ * 場地的兩個 LINE 群組連結（選填）。報名這個場地、勾了前一天準備或參加即席唱詩班的人，
+ * 確認信裡會有對應的連結與 QR Code。每年群組不同，複製新年度時不沿用。
+ */
+export function LineGroupFields({
+  volunteerLineUrl,
+  choirLineUrl,
+}: {
+  volunteerLineUrl: string | null;
+  choirLineUrl: string | null;
+}) {
+  const fields = [
+    { name: "volunteerLineUrl", label: "志工 LINE 群組連結", value: volunteerLineUrl, who: "勾了「前一天準備」的人" },
+    { name: "choirLineUrl", label: "即席唱詩班 LINE 群組連結", value: choirLineUrl, who: "參加即席唱詩班的人" },
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      {fields.map((field) => (
+        <label key={field.name} className="flex flex-col gap-1">
+          <span className="font-semibold">{field.label}</span>
+          <input
+            name={field.name}
+            // 用 text 不用 url：格式不對時顯示我們的說明，不是瀏覽器各自的提示。
+            type="text"
+            inputMode="url"
+            defaultValue={field.value ?? ""}
+            placeholder="https://line.me/R/ti/g/…"
+            className={inputClass}
+          />
+          <span className="text-sm text-muted-foreground">
+            {field.who}會在確認信裡收到這個連結與 QR Code。沒有群組請留空白。
+          </span>
+        </label>
+      ))}
+    </div>
   );
 }
 

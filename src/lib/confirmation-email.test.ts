@@ -1,9 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TransactionSql } from "postgres";
+import QRCode from "qrcode";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminClient, anonClient, databaseClient, must, serverClient } from "../../test/supabase";
 import {
   createResendSender,
+  QR_OPTIONS,
   sendConfirmationEmail,
   type EmailMessage,
   type SendEmail,
@@ -13,6 +15,10 @@ import { submitRegistration, updateRegistration, type RegistrationInput } from "
 
 const admin = adminClient();
 const DAY = 24 * 60 * 60 * 1000;
+const VOLUNTEER_URL = "https://line.me/R/ti/g/WQGIYmZRaj";
+const CHOIR_URL = "https://line.me/R/ti/g/Vf76re_K2L";
+const OTHER_VOLUNTEER_URL = "https://line.me/R/ti/g/bpNETvzSHQ";
+const OTHER_CHOIR_URL = "https://line.me/R/ti/g/zEJaMRvqH-";
 
 let previousCurrentIds: string[] = [];
 let conferenceId: string | undefined;
@@ -51,6 +57,16 @@ beforeEach(async () => {
       .select("id")
       .single(),
   ).id;
+  // 另一間教堂的群組連結不該出現在報名金華教堂的人的信裡。
+  must(
+    await admin.from("venues").insert({
+      region: "south",
+      conference_id: conferenceId,
+      name_zh: "鳥松教堂",
+      volunteer_line_url: OTHER_VOLUNTEER_URL,
+      choir_line_url: OTHER_CHOIR_URL,
+    }),
+  );
   sessionId = must(
     await admin
       .from("sessions")
@@ -500,6 +516,202 @@ describe("寄確認信", () => {
   });
 });
 
+describe("確認信開頭的報名摘要", () => {
+  it("列出年度、教堂、報名時間（台北時間）、支聯會／支會與大會時間", async () => {
+    must(
+      await admin.from("conferences").update({ start_time: "09:00", end_time: "15:30" }).eq("id", conferenceId!),
+    );
+    const registration = await registered();
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    const { created_at } = must(
+      await admin.from("registrations").select("created_at").eq("id", registration.id).single(),
+    );
+    const registeredAt = new Intl.DateTimeFormat("zh-TW", {
+      timeZone: "Asia/Taipei",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(created_at));
+    for (const body of [sent[0].text, sent[0].html]) {
+      expect(body).toContain("您已報名參加 2099 年台灣姐妹大會（台北金華教堂）！感謝您完成報名與選課，以下是您的資訊：");
+      expect(body).toContain(`報名時間（台北時間）：${registeredAt}`);
+      expect(body).toContain("教堂：台北金華教堂");
+      expect(body).toContain("支聯會／支會：測試台北支聯會／測試新店支會");
+      expect(body).toContain("大會時間：2099年5月15日（星期五）上午9:00 – 下午3:30");
+    }
+  });
+
+  it("英文信也有摘要；大會沒填時間時只寫日期", async () => {
+    const registration = await registered({}, "en");
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    expect(sent[0].text).toContain("You are registered for the 2099 Taiwan Women's Conference (Taipei Jinhua Chapel)!");
+    expect(sent[0].text).toContain("Stake / ward: Test Taipei Stake / Test Xindian Ward");
+    expect(sent[0].text).toContain("Conference time: Friday, May 15, 2099\n");
+  });
+
+  it("取消信沒有摘要", async () => {
+    const registration = await registered();
+    must(
+      await admin
+        .from("registrations")
+        .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+        .eq("id", registration.id),
+    );
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "cancelled", send);
+
+    expect(sent[0].text).not.toContain("您已報名參加");
+  });
+});
+
+describe("確認信的 LINE 群組", () => {
+  const VOLUNTEER_HINT = "如果您已報名參加支援大會前一天的準備工作，請點選下列連結加入 LINE 群組";
+  const CHOIR_HINT = "如果您已報名參加即席唱詩班，請點選下列連結加入 LINE 群組";
+
+  async function setLinks(links: { volunteer_line_url?: string | null; choir_line_url?: string | null }) {
+    must(await admin.from("venues").update(links).eq("id", venueId));
+  }
+
+  /** 信裡附的 QR Code 圖片，依 content_id。 */
+  function qrOf(message: EmailMessage, contentId: string) {
+    return message.attachments?.find((attachment) => attachment.contentId === contentId);
+  }
+
+  beforeEach(() => setLinks({ volunteer_line_url: VOLUNTEER_URL, choir_line_url: CHOIR_URL }));
+
+  it("勾了前一天準備的人，只收到她那間教堂的志工群組連結與 QR Code", async () => {
+    const registration = await registered({ services: ["setup"] });
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    const [message] = sent;
+    for (const body of [message.text, message.html]) {
+      expect(body).toContain(VOLUNTEER_HINT);
+      expect(body).toContain(VOLUNTEER_URL);
+      expect(body).not.toContain(CHOIR_HINT);
+      expect(body).not.toContain(CHOIR_URL);
+      expect(body).not.toContain(OTHER_VOLUNTEER_URL);
+    }
+    expect(message.html).toContain(`<a href="${VOLUNTEER_URL}">`);
+    expect(message.html).toContain('src="cid:line-volunteer"');
+    expect(message.attachments).toHaveLength(1);
+    const qr = qrOf(message, "line-volunteer")!;
+    expect(qr.filename).toBe("line-volunteer.png");
+    // QR Code 是由連結產生的圖片，手機掃了就是這個群組。
+    expect(Buffer.from(qr.content, "base64")).toEqual(await QRCode.toBuffer(VOLUNTEER_URL, QR_OPTIONS));
+  });
+
+  it("參加即席唱詩班（有選聲部）的人，只收到唱詩班群組連結與 QR Code", async () => {
+    const registration = await registered({ choirPart: "alto" });
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    const [message] = sent;
+    expect(message.text).toContain(CHOIR_HINT);
+    expect(message.text).toContain(CHOIR_URL);
+    expect(message.text).not.toContain(VOLUNTEER_HINT);
+    expect(message.text).not.toContain(OTHER_CHOIR_URL);
+    expect(message.html).toContain('src="cid:line-choir"');
+    expect(message.attachments?.map((attachment) => attachment.contentId)).toEqual(["line-choir"]);
+    expect(Buffer.from(qrOf(message, "line-choir")!.content, "base64")).toEqual(
+      await QRCode.toBuffer(CHOIR_URL, QR_OPTIONS),
+    );
+  });
+
+  it("兩項都有就兩段都有；後台重寄、修改報名的信也一樣", async () => {
+    const registration = await registered({ services: ["setup", "reception"], choirPart: "soprano" });
+
+    for (const kind of ["registered", "resent", "updated"] as const) {
+      const { sent, send } = fakeSender();
+      await sendConfirmationEmail(serverClient(), registration.id, kind, send);
+      expect(sent[0].text).toContain(VOLUNTEER_URL);
+      expect(sent[0].text).toContain(CHOIR_URL);
+      expect(sent[0].attachments?.map((attachment) => attachment.contentId)).toEqual(["line-volunteer", "line-choir"]);
+    }
+  });
+
+  it("兩項都沒有就沒有群組段落，也沒有附圖", async () => {
+    const registration = await registered({ services: ["reception"] });
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    expect(sent[0].text).not.toContain("LINE 群組");
+    expect(sent[0].attachments ?? []).toEqual([]);
+  });
+
+  it("教堂沒填連結時不出現那一段，信照常寄出", async () => {
+    await setLinks({ volunteer_line_url: null });
+    const registration = await registered({ services: ["setup"], choirPart: "alto" });
+    const { sent, send } = fakeSender();
+
+    expect(await sendConfirmationEmail(serverClient(), registration.id, "registered", send)).toBe("sent");
+
+    expect(sent[0].text).not.toContain(VOLUNTEER_HINT);
+    expect(sent[0].text).toContain(CHOIR_URL);
+    expect(sent[0].attachments?.map((attachment) => attachment.contentId)).toEqual(["line-choir"]);
+  });
+
+  it("取消信沒有群組段落", async () => {
+    const registration = await registered({ services: ["setup"], choirPart: "alto" });
+    must(
+      await admin
+        .from("registrations")
+        .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+        .eq("id", registration.id),
+    );
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "cancelled", send);
+
+    expect(sent[0].text).not.toContain(VOLUNTEER_URL);
+    expect(sent[0].attachments ?? []).toEqual([]);
+  });
+
+  it("英文確認信有英文說明", async () => {
+    const registration = await registered({ services: ["setup"], choirPart: "alto" }, "en");
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    expect(sent[0].text).toContain(
+      "If you signed up to help prepare the day before the conference, please use this link to join the LINE group",
+    );
+    expect(sent[0].text).toContain(
+      "If you signed up for the impromptu choir, please use this link to join the LINE group",
+    );
+    expect(sent[0].text).not.toContain(VOLUNTEER_HINT);
+  });
+});
+
+describe("場地的 LINE 群組連結", () => {
+  it("只接受 https://line.me/ 開頭的網址", async () => {
+    for (const url of ["https://evil.example/line.me/", "http://line.me/R/ti/g/x", "https://line.me/ x", "https://line.me/"]) {
+      const { error } = await admin.from("venues").update({ volunteer_line_url: url }).eq("id", venueId);
+      expect(error?.code, url).toBe("23514");
+    }
+  });
+
+  it("前台訪客讀不到群組連結，但讀得到場地名稱", async () => {
+    const { error } = await anonClient().from("venues").select("volunteer_line_url").eq("id", venueId);
+    expect(error?.code).toBe("42501");
+    expect(must(await anonClient().from("venues").select("name_zh").eq("id", venueId))).toEqual([
+      { name_zh: "台北金華教堂" },
+    ]);
+  });
+});
+
 /**
  * 用另一條資料庫連線開一個交易，做完 hold 後先不提交；接著執行 run，
  * 等到 run 呼叫的資料庫函式（functionName）確實被這個交易擋住，才提交交易，回傳 run 的結果。
@@ -708,6 +920,23 @@ describe("Resend 寄信", () => {
 
     expect(new Headers(calls[0].headers).get("idempotency-key")).toBe("updated/key-1");
     expect(new Headers(calls[1].headers).has("idempotency-key")).toBe(false);
+  });
+
+  it("QR Code 圖片以內嵌附件交給 Resend（content_id）", async () => {
+    const bodies: unknown[] = [];
+    const send = createResendSender(
+      { RESEND_API_KEY: "re_test", EMAIL_FROM: "noreply@example.org" },
+      async (_url, init) => {
+        bodies.push(JSON.parse(String(init!.body)));
+        return new Response(JSON.stringify({ id: "abc" }), { status: 200 });
+      },
+    );
+
+    await send({ ...message, attachments: [{ filename: "line-choir.png", content: "iVBO", contentId: "line-choir" }] });
+
+    expect(bodies[0]).toMatchObject({
+      attachments: [{ filename: "line-choir.png", content: "iVBO", content_id: "line-choir" }],
+    });
   });
 
   it("Resend 回應錯誤時回傳失敗與狀態", async () => {

@@ -24,6 +24,10 @@ describe("介面文字對照檔", () => {
   // 要帶入資料的文字，每一則都要在這裡列出測試用的資料。
   const sampleArgs: Record<string, unknown[]> = {
     "email.greeting": ["SAMPLE_NAME"],
+    "email.summary.heading": [2099, "SAMPLE_VENUE"],
+    "email.lineGroups.volunteerName": ["SAMPLE_VENUE"],
+    "email.lineGroups.choirName": ["SAMPLE_VENUE"],
+    "email.lineGroups.qrAlt": ["SAMPLE_GROUP"],
     "landing.title": [2099],
     "landing.opensOn": ["SAMPLE_DATE_TIME"],
     "landing.closesOn": ["SAMPLE_DATE_TIME"],

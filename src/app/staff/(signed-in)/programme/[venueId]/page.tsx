@@ -17,7 +17,17 @@ import { NavLink } from "../../../nav-link";
 import { ResultMessage } from "../../../result-message";
 import { buttonClass, inputClass } from "../../../ui";
 import { addProgrammeCoursePair, removeProgrammeCoursePair } from "../actions";
-import { capacityLabel, DeleteItem, DONE, ERRORS, ItemForm, NumberFields, RegionField, StopToggle } from "../forms";
+import {
+  capacityLabel,
+  DeleteItem,
+  DONE,
+  ERRORS,
+  ItemForm,
+  LineGroupFields,
+  NumberFields,
+  RegionField,
+  StopToggle,
+} from "../forms";
 import { LunchPhotoEditor } from "../lunch-photo-editor";
 import { TextPair } from "../../../text-pair";
 import { SubmitButton } from "../../../submit-button";
@@ -74,6 +84,7 @@ export default async function VenueProgrammePage({ params, searchParams }: PageP
         <ItemForm kind="venue" id={venue.id} {...shared} submitLabel="儲存場地資料">
           <TextPair name="name" label="名稱" zh={venue.nameZh} en={venue.nameEn} required />
           <RegionField region={venue.region} />
+          <LineGroupFields volunteerLineUrl={venue.volunteerLineUrl} choirLineUrl={venue.choirLineUrl} />
           <NumberFields position={venue.position} />
         </ItemForm>
         {!locked && (
