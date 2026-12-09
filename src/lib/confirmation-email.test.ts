@@ -574,7 +574,8 @@ describe("確認信開頭的報名摘要", () => {
 });
 
 describe("確認信的 LINE 群組", () => {
-  const VOLUNTEER_HINT = "如果您已報名參加支援大會前一天的準備工作，請點選下列連結加入 LINE 群組";
+  const VOLUNTEER_HINT =
+    "如果您已報名參加大會的服務工作（前一天準備、中翻英翻譯、當天接待或活動後復原），請點選下列連結加入 LINE 群組";
   const CHOIR_HINT = "如果您已報名參加即席唱詩班，請點選下列連結加入 LINE 群組";
 
   async function setLinks(links: { volunteer_line_url?: string | null; choir_line_url?: string | null }) {
@@ -588,8 +589,10 @@ describe("確認信的 LINE 群組", () => {
 
   beforeEach(() => setLinks({ volunteer_line_url: VOLUNTEER_URL, choir_line_url: CHOIR_URL }));
 
-  it("勾了前一天準備的人，只收到她那間教堂的志工群組連結與 QR Code", async () => {
-    const registration = await registered({ services: ["setup"] });
+  it.each(["setup", "translation", "reception", "cleanup"] as const)(
+    "勾了任一項服務（%s）的人，只收到她那間教堂的志工群組連結與 QR Code",
+    async (service) => {
+    const registration = await registered({ services: [service] });
     const { sent, send } = fakeSender();
 
     await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
@@ -609,7 +612,8 @@ describe("確認信的 LINE 群組", () => {
     expect(qr.filename).toBe("line-volunteer.png");
     // QR Code 是由連結產生的圖片，手機掃了就是這個群組。
     expect(Buffer.from(qr.content, "base64")).toEqual(await QRCode.toBuffer(VOLUNTEER_URL, QR_OPTIONS));
-  });
+  },
+  );
 
   it("參加即席唱詩班（有選聲部）的人，只收到唱詩班群組連結與 QR Code", async () => {
     const registration = await registered({ choirPart: "alto" });
@@ -641,8 +645,8 @@ describe("確認信的 LINE 群組", () => {
     }
   });
 
-  it("兩項都沒有就沒有群組段落，也沒有附圖", async () => {
-    const registration = await registered({ services: ["reception"] });
+  it("沒勾服務也沒參加唱詩班，就沒有群組段落，也沒有附圖", async () => {
+    const registration = await registered({ services: [] });
     const { sent, send } = fakeSender();
 
     await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
@@ -686,7 +690,7 @@ describe("確認信的 LINE 群組", () => {
     await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
 
     expect(sent[0].text).toContain(
-      "If you signed up to help prepare the day before the conference, please use this link to join the LINE group",
+      "If you signed up to serve at the conference (preparing the day before, translation, reception or cleanup), please use this link to join the LINE group",
     );
     expect(sent[0].text).toContain(
       "If you signed up for the impromptu choir, please use this link to join the LINE group",

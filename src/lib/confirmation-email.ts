@@ -291,14 +291,15 @@ function conferenceTime(conference: NonNullable<EmailRow["conference"]>, locale:
 }
 
 /**
- * 她那間教堂的 LINE 群組（GLOSSARY「服務意願」）：勾了前一天準備給志工群組，有選聲部給即席唱詩班群組。
+ * 她那間教堂的 LINE 群組（GLOSSARY「服務意願」）：勾了任一項服務（前一天準備、中翻英翻譯、當天接待、活動後復原）
+ * 給志工群組，有選聲部給即席唱詩班群組。
  * 教堂沒填連結就不給那一個。
  */
 function lineGroupsOf(row: EmailRow, details: Details, locale: Locale, t: Messages): LineGroup[] {
   const venue = localized(row.venue, "name", locale);
   const { lineGroups } = t.email;
   const groups: LineGroup[] = [];
-  if (details.services.includes("setup") && row.venue.volunteer_line_url) {
+  if (details.services.length > 0 && row.venue.volunteer_line_url) {
     groups.push({
       hint: lineGroups.volunteerHint,
       name: lineGroups.volunteerName(venue),
