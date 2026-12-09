@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { LoadingOverlay } from "@/components/loading-overlay";
 import { buttonVariants } from "@/components/ui/button";
 import {
   removeLunchPhoto,
@@ -21,7 +22,10 @@ const ERRORS: Record<LunchPhotoError, string> = {
   unavailable: "系統暫時出了問題，請稍後再試。",
 };
 
-/** 上傳、更換或拿掉一份午餐的照片。檔案直接進存放空間，不經過網站伺服器。 */
+/**
+ * 上傳、更換或拿掉一份午餐的照片。檔案直接進存放空間，不經過網站伺服器。
+ * 上傳到重新載入畫面完成前都蓋上遮蔽層轉圈圈，管理員才不會以為沒按到而一按再按。
+ */
 export function LunchPhotoEditor({
   lunchId,
   name,
@@ -33,33 +37,35 @@ export function LunchPhotoEditor({
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const pending = saving || refreshing;
   const [error, setError] = useState<string | null>(null);
   const photoUrl = lunchPhotoUrl(photoPath);
 
   async function upload(file: File) {
-    setPending(true);
+    setSaving(true);
     setError(null);
     const result = await replaceLunchPhoto(createClient(), lunchId, file);
-    setPending(false);
+    setSaving(false);
     if (input.current) input.current.value = "";
     if (!result.ok) {
       setError(ERRORS[result.error]);
       return;
     }
-    router.refresh();
+    startRefresh(() => router.refresh());
   }
 
   async function remove() {
-    setPending(true);
+    setSaving(true);
     setError(null);
     const result = await removeLunchPhoto(createClient(), lunchId);
-    setPending(false);
+    setSaving(false);
     if (!result.ok) {
       setError(ERRORS[result.error]);
       return;
     }
-    router.refresh();
+    startRefresh(() => router.refresh());
   }
 
   return (
@@ -97,6 +103,7 @@ export function LunchPhotoEditor({
           </button>
         )}
       </div>
+      <LoadingOverlay show={pending} label="處理中…" />
     </div>
   );
 }
