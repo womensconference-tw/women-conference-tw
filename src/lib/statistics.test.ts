@@ -1,7 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { adminClient, must, signedInClient } from "../../test/supabase";
-import { describeFullOptions, formatUsage, joiningUsage, getStatistics, venuesInView, type Statistics } from "./statistics";
+import {
+  describeFullOptions,
+  formatUsage,
+  joiningUsage,
+  getStatistics,
+  splitSessionName,
+  usageLevel,
+  venuesInView,
+  type Statistics,
+} from "./statistics";
 
 const admin = adminClient();
 const DAY = 24 * 60 * 60 * 1000;
@@ -517,6 +526,37 @@ describe("課程、午餐的「已報／容量」", () => {
   it("只計得到部分報名的場地不列容量", () => {
     expect(formatUsage({ count: 2, capacity: 40 }, true)).toBe("2");
     expect(formatUsage({ count: 2, capacity: null }, true)).toBe("2");
+  });
+});
+
+describe("統計頁的報名程度", () => {
+  it("還有名額的畫出已報幾 %，到八成標快滿", () => {
+    expect(usageLevel({ count: 3, capacity: 40 }, false)).toEqual({ percent: 8, level: null });
+    expect(usageLevel({ count: 31, capacity: 40 }, false)).toEqual({ percent: 78, level: null });
+    expect(usageLevel({ count: 32, capacity: 40 }, false)).toEqual({ percent: 80, level: "almostFull" });
+  });
+
+  it("額滿或超收標已滿，進度條只畫滿", () => {
+    expect(usageLevel({ count: 40, capacity: 40 }, false)).toEqual({ percent: 100, level: "full" });
+    expect(usageLevel({ count: 42, capacity: 40 }, false)).toEqual({ percent: 100, level: "full" });
+    expect(usageLevel({ count: 0, capacity: 0 }, false)).toEqual({ percent: 100, level: "full" });
+  });
+
+  it("不限人數、只計得到部分報名的沒有進度", () => {
+    expect(usageLevel({ count: 5, capacity: null }, false)).toEqual({ percent: null, level: null });
+    expect(usageLevel({ count: 40, capacity: 40 }, true)).toEqual({ percent: null, level: null });
+  });
+});
+
+describe("場次名稱拆出時間", () => {
+  it("用「|」或「｜」分開名稱與時間", () => {
+    expect(splitSessionName("第一場次 | 11:00-11:50 AM")).toEqual({ name: "第一場次", time: "11:00-11:50 AM" });
+    expect(splitSessionName("第二場次｜1:30-2:15 PM")).toEqual({ name: "第二場次", time: "1:30-2:15 PM" });
+  });
+
+  it("沒有分隔符號的整個當名稱", () => {
+    expect(splitSessionName("午后動態")).toEqual({ name: "午后動態", time: null });
+    expect(splitSessionName("| 11:00")).toEqual({ name: "| 11:00", time: null });
   });
 });
 
