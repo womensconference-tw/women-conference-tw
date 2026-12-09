@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getProgramme } from "@/lib/programme";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentStaff } from "../../current-staff";
+import { NavLink } from "../../nav-link";
 import { PreviewLinks } from "../../preview-links";
 import { ResultMessage } from "../../result-message";
 import { REGION_LABELS } from "@/lib/staff";
@@ -44,7 +44,7 @@ export default async function ProgrammePage({ searchParams }: PageProps<"/staff/
                 const courses = venue.sessions.reduce((sum, session) => sum + session.courses.length, 0);
                 return (
                   <li key={venue.id}>
-                    <Link
+                    <NavLink
                       href={`/staff/programme/${venue.id}`}
                       className="flex flex-col gap-1 rounded-lg border-2 border-card-outline p-4 hover:bg-muted"
                     >
@@ -52,7 +52,7 @@ export default async function ProgrammePage({ searchParams }: PageProps<"/staff/
                       <span className="text-sm text-muted-foreground">
                         {REGION_LABELS[venue.region]}・{venue.sessions.length} 個場次、{courses} 門課程、{venue.lunchOptions.length} 種午餐
                       </span>
-                    </Link>
+                    </NavLink>
                   </li>
                 );
               })}

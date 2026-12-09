@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { missingEnglish } from "@/lib/missing-english";
@@ -14,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { UUID_PATTERN } from "@/lib/registration";
 import { getCurrentStaff } from "../../../current-staff";
+import { NavLink } from "../../../nav-link";
 import { ResultMessage } from "../../../result-message";
 import { buttonClass, inputClass } from "../../../ui";
 import { addProgrammeCoursePair, removeProgrammeCoursePair } from "../actions";
@@ -58,9 +58,9 @@ export default async function VenueProgrammePage({ params, searchParams }: PageP
 
   return (
     <main className="flex flex-col gap-8">
-      <Link href="/staff/programme" className="font-semibold underline">
+      <NavLink href="/staff/programme" className="font-semibold underline">
         ← 回到場地列表
-      </Link>
+      </NavLink>
       <h1 className="text-2xl font-bold">{venue.nameZh}</h1>
       <ResultMessage searchParams={searchParams} done={DONE} errors={ERRORS} />
       {locked && (
