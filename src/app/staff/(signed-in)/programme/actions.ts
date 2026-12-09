@@ -38,6 +38,9 @@ export async function saveProgrammeItem(formData: FormData) {
     classroomEn: field("classroomEn"),
     speakerZh: field("speakerZh"),
     speakerEn: field("speakerEn"),
+    // 新增場地的表單沒有這兩欄：沒送來就不動。
+    volunteerLineUrl: formData.has("volunteerLineUrl") ? field("volunteerLineUrl") : undefined,
+    choirLineUrl: formData.has("choirLineUrl") ? field("choirLineUrl") : undefined,
   });
   // 新增場地後直接到它的編輯頁，接著加場次、課程。
   const venueId = field("venueId") || (result.ok && kindFrom(formData) === "venue" ? result.id : "");

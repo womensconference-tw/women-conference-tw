@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseLocale, type Locale } from "./i18n/locale";
+import QRCode from "qrcode";
+import { languageTags, parseLocale, type Locale } from "./i18n/locale";
 import { localized } from "./i18n/localized";
 import { messages, type Messages } from "./i18n/messages";
 import {
@@ -19,8 +20,18 @@ import {
 /** 確認信的類型：報名、修改、取消，以及後台重寄（#18）。與資料庫 email_logs_kind_valid 用同一組代碼。 */
 export type EmailKind = "registered" | "updated" | "cancelled" | "resent";
 
+/** 信裡內嵌的圖片（LINE 群組的 QR Code）。HTML 用 cid:<contentId> 顯示；content 是 base64。 */
+export type EmailAttachment = { filename: string; content: string; contentId: string };
+
 /** idempotencyKey：Resend 24 小時內看到同一個編號、同樣內容就不再寄（重送同一次送出時用）。 */
-export type EmailMessage = { to: string; subject: string; html: string; text: string; idempotencyKey?: string };
+export type EmailMessage = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  attachments?: EmailAttachment[];
+  idempotencyKey?: string;
+};
 
 export type SendResult = { ok: true; id: string | null } | { ok: false; error: string };
 
@@ -72,7 +83,19 @@ export async function sendConfirmationEmail(
       registrationNumber,
     });
     const lookupUrl = siteUrl ? new URL("/lookup", siteUrl).toString() : undefined;
-    const content = confirmationEmail(kind, details.name, registrationNumber, summary, t, lookupUrl);
+    const content = await confirmationEmail(
+      kind,
+      details.name,
+      registrationNumber,
+      summary,
+      // 資料庫還是舊版（還沒給年度大會資料）時不寫摘要，信照常寄出。
+      kind === "cancelled" || !registration.conference
+        ? null
+        : headerOf(registration, registration.conference, details, locale, t),
+      kind === "cancelled" ? [] : lineGroupsOf(registration, details, locale, t),
+      t,
+      lookupUrl,
+    );
     result = await send({
       to: registration.email,
       ...content,
@@ -118,15 +141,29 @@ async function finishEmailLog(supabase: SupabaseClient, logId: string, result: S
   }
 }
 
-/** 確認信的主旨與內容（HTML 與純文字兩個版本）。報名編號放在最前面，和完成頁一樣。 */
-function confirmationEmail(
+/** 信開頭的摘要：一句話與幾行重點，最後一行（大會時間）特別標出來。 */
+type Header = { heading: string; rows: SummaryRow[]; highlight: SummaryRow };
+
+/** 一個要給她的 LINE 群組。contentId 是 QR Code 圖片在信裡的編號。 */
+type LineGroup = { hint: string; name: string; url: string; contentId: string };
+
+/** QR Code 圖片的設定。用 PNG：多數郵件 App 不顯示 SVG。 */
+export const QR_OPTIONS = { type: "png", width: 240, margin: 2, errorCorrectionLevel: "M" } as const;
+
+/**
+ * 確認信的主旨與內容（HTML 與純文字兩個版本）。
+ * 順序：開頭摘要、LINE 群組、報名資料表（報名編號放在最前面，和完成頁一樣）、查詢說明。
+ */
+async function confirmationEmail(
   kind: EmailKind,
   name: string,
   registrationNumber: string | null,
   { rows, courses, extraRows }: ReturnType<typeof summarizeRegistration>,
+  header: Header | null,
+  lineGroups: LineGroup[],
   t: Messages,
   lookupUrl: string | undefined,
-): Omit<EmailMessage, "to"> {
+): Promise<Omit<EmailMessage, "to">> {
   const allRows: SummaryRow[] = [
     ...(registrationNumber ? [{ label: t.register.done.registrationNumberLabel, value: registrationNumber }] : []),
     ...rows,
@@ -136,9 +173,17 @@ function confirmationEmail(
   const greeting = t.email.greeting(name.trim());
   const intro = t.email.intros[kind];
 
+  const line = ({ label, value }: SummaryRow) => `${label}${t.email.labelSeparator}${value}`;
+
   const text = [
     greeting,
     "",
+    ...(header
+      ? [header.heading, "", ...header.rows.map((row) => `• ${line(row)}`), `★ ${line(header.highlight)}`, ""]
+      : []),
+    // 連結單獨一行：有些郵件 App 會把緊接在後面的中文也當成連結的一部分。
+    ...lineGroups.flatMap((group) => [group.hint, group.name, group.url, ""]),
+    ...(lineGroups.length > 0 ? [t.email.lineGroups.scanHint, ""] : []),
     intro,
     "",
     ...allRows.map(({ label, value }) => `${label}${t.email.labelSeparator}${value}`),
@@ -153,7 +198,21 @@ function confirmationEmail(
   const html = `<!doctype html>
 <html><body style="font-family:sans-serif;font-size:16px;line-height:1.6;color:#222">
 <p>${escapeHtml(greeting)}</p>
-<p>${escapeHtml(intro)}</p>
+${
+  header
+    ? `<p>${escapeHtml(header.heading)}</p>
+<p>${header.rows.map((row) => `• ${escapeHtml(line(row))}`).join("<br>\n")}<br>
+<strong>★ ${escapeHtml(line(header.highlight))}</strong></p>
+`
+    : ""
+}${lineGroups
+    .map(
+      (group) => `<p>${escapeHtml(group.hint)}<br>
+<a href="${escapeHtml(group.url)}">${escapeHtml(group.name)}</a><br>
+<img src="cid:${group.contentId}" width="${QR_OPTIONS.width}" height="${QR_OPTIONS.width}" alt="${escapeHtml(t.email.lineGroups.qrAlt(group.name))}"></p>
+`,
+    )
+    .join("")}${lineGroups.length > 0 ? `<p style="color:#666;font-size:14px">${escapeHtml(t.email.lineGroups.scanHint)}</p>\n` : ""}<p>${escapeHtml(intro)}</p>
 <table style="border-collapse:collapse;margin:16px 0">
 ${allRows
   .map(
@@ -168,7 +227,94 @@ ${allRows
 <p style="color:#666;font-size:14px">${escapeHtml(t.email.footer)}</p>
 </body></html>`;
 
-  return { subject: t.email.subjects[kind], html, text };
+  const attachments = await Promise.all(
+    lineGroups.map(async ({ url, contentId }) => ({
+      filename: `${contentId}.png`,
+      content: (await QRCode.toBuffer(url, QR_OPTIONS)).toString("base64"),
+      contentId,
+    })),
+  );
+  return { subject: t.email.subjects[kind], html, text, ...(attachments.length > 0 ? { attachments } : {}) };
+}
+
+const TAIPEI = "Asia/Taipei";
+
+/** 開頭摘要：年度、教堂、報名時間（台北時間）、支聯會／支會、大會時間。 */
+function headerOf(
+  row: EmailRow,
+  conference: NonNullable<EmailRow["conference"]>,
+  details: Details,
+  locale: Locale,
+  t: Messages,
+): Header {
+  const venue = localized(row.venue, "name", locale);
+  const { summary } = t.email;
+  return {
+    heading: summary.heading(conference.year, venue),
+    rows: [
+      { label: summary.registeredAt, value: formatDateTime(new Date(row.created_at), locale) },
+      { label: summary.venue, value: venue },
+      { label: summary.stakeAndWard, value: `${details.stakeName}${summary.pairSeparator}${details.wardName}` },
+    ],
+    highlight: { label: summary.conferenceTime, value: conferenceTime(conference, locale) },
+  };
+}
+
+function formatDateTime(moment: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(languageTags[locale], {
+    timeZone: TAIPEI,
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(moment);
+}
+
+/** 「2027年1月16日（星期六）上午9:00 – 下午3:00」；英文是「Saturday, January 16, 2027 9:00 AM – 3:00 PM」。沒填時間只寫日期。 */
+function conferenceTime(conference: NonNullable<EmailRow["conference"]>, locale: Locale): string {
+  const tag = languageTags[locale];
+  // 大會日期是日曆上的一天，不是時間點：取台灣時間中午，換時區也不會跑到前後一天。
+  const day = new Date(`${conference.conference_date}T12:00:00+08:00`);
+  const date =
+    locale === "en"
+      ? new Intl.DateTimeFormat(tag, { timeZone: TAIPEI, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(day)
+      : `${new Intl.DateTimeFormat(tag, { timeZone: TAIPEI, year: "numeric", month: "long", day: "numeric" }).format(day)}（${new Intl.DateTimeFormat(tag, { timeZone: TAIPEI, weekday: "long" }).format(day)}）`;
+  const at = (time: string) =>
+    new Intl.DateTimeFormat(tag, { timeZone: TAIPEI, hour: "numeric", minute: "2-digit" }).format(
+      new Date(`${conference.conference_date}T${time.slice(0, 5)}:00+08:00`),
+    );
+  if (!conference.start_time) return date;
+  // 中文日期以「）」結尾，後面不必空格。
+  const time = conference.end_time ? `${at(conference.start_time)} – ${at(conference.end_time)}` : at(conference.start_time);
+  return `${date}${locale === "en" ? " " : ""}${time}`;
+}
+
+/**
+ * 她那間教堂的 LINE 群組（GLOSSARY「服務意願」）：勾了前一天準備給志工群組，有選聲部給即席唱詩班群組。
+ * 教堂沒填連結就不給那一個。
+ */
+function lineGroupsOf(row: EmailRow, details: Details, locale: Locale, t: Messages): LineGroup[] {
+  const venue = localized(row.venue, "name", locale);
+  const { lineGroups } = t.email;
+  const groups: LineGroup[] = [];
+  if (details.services.includes("setup") && row.venue.volunteer_line_url) {
+    groups.push({
+      hint: lineGroups.volunteerHint,
+      name: lineGroups.volunteerName(venue),
+      url: row.venue.volunteer_line_url,
+      contentId: "line-volunteer",
+    });
+  }
+  if (details.choirPart && row.venue.choir_line_url) {
+    groups.push({
+      hint: lineGroups.choirHint,
+      name: lineGroups.choirName(venue),
+      url: row.venue.choir_line_url,
+      contentId: "line-choir",
+    });
+  }
+  return groups;
 }
 
 function escapeHtml(value: string): string {
@@ -197,6 +343,10 @@ type EmailRow = {
   printed_handbook: boolean;
   role: string;
   locale: string;
+  /** 報名時間。 */
+  created_at: string;
+  /** 舊版資料庫沒有這一項（見 confirmationEmail）。 */
+  conference?: { year: number; conference_date: string; start_time: string | null; end_time: string | null };
   stake_name_zh: string;
   stake_name_en: string;
   ward_name_zh: string;
@@ -204,6 +354,8 @@ type EmailRow = {
   venue: {
     name_zh: string;
     name_en: string;
+    volunteer_line_url: string | null;
+    choir_line_url: string | null;
     sessions: {
       id: string;
       name_zh: string;
@@ -265,7 +417,7 @@ export function createResendSender(
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
 ): SendEmail {
-  return async ({ to, subject, html, text, idempotencyKey }) => {
+  return async ({ to, subject, html, text, attachments, idempotencyKey }) => {
     const apiKey = env.RESEND_API_KEY;
     const from = env.EMAIL_FROM;
     if (!apiKey || !from) return { ok: false, error: "RESEND_API_KEY or EMAIL_FROM not set" };
@@ -276,7 +428,23 @@ export function createResendSender(
         "content-type": "application/json",
         ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
       },
-      body: JSON.stringify({ from, to: [to], subject, html, text }),
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject,
+        html,
+        text,
+        // 內嵌圖片：HTML 裡的 cid:<content_id> 顯示這張圖，不必連到外部的 QR Code 服務。
+        ...(attachments?.length
+          ? {
+              attachments: attachments.map(({ filename, content, contentId }) => ({
+                filename,
+                content,
+                content_id: contentId,
+              })),
+            }
+          : {}),
+      }),
       // Resend 卡住時不能一直等：寄信的工作被平台停掉，寄信紀錄就會停在寄送中，看不出失敗。
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     });

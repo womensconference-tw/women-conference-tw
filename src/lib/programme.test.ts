@@ -227,6 +227,50 @@ describe("總管理員編輯課程安排", () => {
     expect((await getProgramme(headAdmin))?.venues[0].region).toBe("central");
   });
 
+  it("場地的志工、即席唱詩班 LINE 群組連結可以填、改、清空，報名開放後也行", async () => {
+    const venue = await saved({
+      kind: "venue",
+      region: "north",
+      nameZh: "台北金華教堂",
+      volunteerLineUrl: " https://line.me/R/ti/g/WQGIYmZRaj ",
+      // 貼上的網址網域大小寫不一，存成小寫的 line.me。
+      choirLineUrl: "https://lIne.me/R/ti/g/Vf76re_K2L",
+    });
+    expect((await getProgramme(headAdmin))?.venues[0]).toMatchObject({
+      volunteerLineUrl: "https://line.me/R/ti/g/WQGIYmZRaj",
+      choirLineUrl: "https://line.me/R/ti/g/Vf76re_K2L",
+    });
+
+    await openRegistration();
+    await saved({
+      kind: "venue",
+      id: venue,
+      region: "north",
+      nameZh: "台北金華教堂",
+      volunteerLineUrl: "https://line.me/R/ti/g/rgX_p8XcmV",
+      choirLineUrl: "",
+    });
+    expect((await getProgramme(headAdmin))?.venues[0]).toMatchObject({
+      volunteerLineUrl: "https://line.me/R/ti/g/rgX_p8XcmV",
+      choirLineUrl: null,
+    });
+  });
+
+  it.each(["https://example.com/line", "line.me/R/ti/g/x", "http://line.me/R/ti/g/x", "https://line.me/R/ti g/x", "https://line.me/"])(
+    "LINE 群組連結不是 https://line.me/ 開頭的網址（%s）時不存",
+    async (url) => {
+      const venue = await saved({ kind: "venue", region: "north", nameZh: "台北金華教堂", volunteerLineUrl: "https://line.me/R/ti/g/a" });
+
+      for (const field of ["volunteerLineUrl", "choirLineUrl"] as const) {
+        expect(await save({ kind: "venue", id: venue, region: "north", nameZh: "台北金華教堂", [field]: url })).toEqual({
+          ok: false,
+          error: "line_url_invalid",
+        });
+      }
+      expect((await getProgramme(headAdmin))?.venues[0].volunteerLineUrl).toBe("https://line.me/R/ti/g/a");
+    },
+  );
+
   it.each<[string, Omit<ItemInput, "conferenceId">, string]>([
     ["沒填中文名稱", { kind: "venue", region: "north", nameZh: "  " }, "name_required"],
     ["名額不是正整數", { kind: "lunch", nameZh: "便當", capacity: "0" }, "capacity_invalid"],

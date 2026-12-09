@@ -511,6 +511,22 @@ describe("複製去年建立新年度", () => {
     expect(await siteKeys(id)).toEqual(await siteKeys(sourceId));
   });
 
+  it("場地的 LINE 群組連結不複製（每年群組不同）", async () => {
+    await lastYear();
+    must(
+      await admin
+        .from("venues")
+        .update({ volunteer_line_url: "https://line.me/R/ti/g/a", choir_line_url: "https://line.me/R/ti/g/b" })
+        .eq("conference_id", sourceId),
+    );
+
+    const id = await copied();
+
+    const venues = must(await admin.from("venues").select("volunteer_line_url, choir_line_url").eq("conference_id", id));
+    expect(venues.length).toBeGreaterThan(0);
+    for (const venue of venues) expect(venue).toEqual({ volunteer_line_url: null, choir_line_url: null });
+  });
+
   it("新年度還沒開放報名，課程可以照常調整", async () => {
     await lastYear();
     await switchedTo(await copied());

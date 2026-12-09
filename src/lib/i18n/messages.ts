@@ -239,10 +239,30 @@ const zh = {
     },
     greeting: (name: string) => `${name} 姐妹，您好：`,
     intros: {
-      registered: "謝謝您報名台灣姐妹大會。以下是您的報名資料，請保存這封信。",
+      // 信的開頭已經有「感謝您完成報名與選課」（summary.heading），這裡不再道謝。
+      registered: "以下是您完整的報名資料，請保存這封信。",
       updated: "您的報名已經修改。以下是修改後的報名資料，請保存這封信。",
       cancelled: "您的報名已經取消，名額已經讓給其他姐妹。以下是取消的報名資料。要參加的話，請重新報名。",
       resent: "以下是您目前的報名資料，請保存這封信。",
+    },
+    // 報名、修改、重寄的信開頭的摘要（取消信沒有）。
+    summary: {
+      heading: (year: number, venue: string) =>
+        `您已報名參加 ${year} 年台灣姐妹大會（${venue}）！感謝您完成報名與選課，以下是您的資訊：`,
+      registeredAt: "報名時間（台北時間）",
+      venue: "教堂",
+      stakeAndWard: "支聯會／支會",
+      pairSeparator: "／",
+      conferenceTime: "大會時間",
+    },
+    // 她那間教堂的 LINE 群組（勾了前一天準備、參加即席唱詩班的人才有）。
+    lineGroups: {
+      volunteerHint: "如果您已報名參加支援大會前一天的準備工作，請點選下列連結加入 LINE 群組",
+      choirHint: "如果您已報名參加即席唱詩班，請點選下列連結加入 LINE 群組",
+      volunteerName: (venue: string) => `${venue}志工群組`,
+      choirName: (venue: string) => `${venue}即席唱詩班群組`,
+      scanHint: "在電腦上看信的話，請用手機的 LINE 掃描 QR Code 加入。",
+      qrAlt: (group: string) => `${group}的 QR Code`,
     },
     lookupHint: "要查詢、修改或取消報名，請到大會網站的「查詢我的報名」，輸入姓名和電話（沒有電話的姐妹，請填報名編號）。",
     lookupLink: "查詢我的報名",
@@ -518,12 +538,29 @@ const en = {
     },
     greeting: (name: string) => `Dear ${name},`,
     intros: {
-      registered:
-        "Thank you for registering for the Taiwan Women's Conference. Your registration details are below. Please keep this email.",
+      registered: "Your full registration details are below. Please keep this email.",
       updated: "Your registration has been changed. Your updated details are below. Please keep this email.",
       cancelled:
         "Your registration has been cancelled, and your places have gone to other sisters. The cancelled registration is below. To attend, please register again.",
       resent: "Your current registration details are below. Please keep this email.",
+    },
+    summary: {
+      heading: (year: number, venue: string) =>
+        `You are registered for the ${year} Taiwan Women's Conference (${venue})! Thank you for registering and choosing your classes. Here are your details:`,
+      registeredAt: "Registered at (Taipei time)",
+      venue: "Chapel",
+      stakeAndWard: "Stake / ward",
+      pairSeparator: " / ",
+      conferenceTime: "Conference time",
+    },
+    lineGroups: {
+      volunteerHint:
+        "If you signed up to help prepare the day before the conference, please use this link to join the LINE group",
+      choirHint: "If you signed up for the impromptu choir, please use this link to join the LINE group",
+      volunteerName: (venue: string) => `${venue} volunteer group`,
+      choirName: (venue: string) => `${venue} impromptu choir group`,
+      scanHint: "If you are reading this on a computer, scan the QR code with LINE on your phone to join.",
+      qrAlt: (group: string) => `QR code for ${group}`,
     },
     lookupHint:
       "To look up, change or cancel your registration, go to \"Look up my registration\" on the conference website and enter your name and phone number (or your registration number if you have no phone).",
