@@ -169,6 +169,34 @@ export function formatUsage(option: Pick<OptionStatistics, "count" | "capacity">
   return option.capacity === null ? `${option.count}（不限）` : `${option.count}／${option.capacity}`;
 }
 
+/** 已報到容量的幾成算「快滿」。 */
+export const ALMOST_FULL_RATIO = 0.8;
+
+/**
+ * 統計頁每個課程、午餐的報名程度：`percent` 是進度條要畫幾 %（超收也只畫滿），
+ * `level` 是要標「已滿」（含超收）還是「快滿」。
+ * 不限人數、或只計得到部分報名（`partial`）時沒有容量可比，兩者都是 null。
+ */
+export function usageLevel(
+  option: Pick<OptionStatistics, "count" | "capacity">,
+  partial: boolean,
+): { percent: number | null; level: "full" | "almostFull" | null } {
+  if (partial || option.capacity === null) return { percent: null, level: null };
+  const { count, capacity } = option;
+  if (count >= capacity) return { percent: 100, level: "full" };
+  const ratio = count / capacity;
+  return { percent: Math.round(ratio * 100), level: ratio >= ALMOST_FULL_RATIO ? "almostFull" : null };
+}
+
+/**
+ * 場次名稱拆成名稱與時間，例如「第一場次 | 11:00-11:50 AM」→ 第一場次、11:00-11:50 AM，讓統計頁把時間另起一行。
+ * 名稱裡沒有「|」或「｜」的，整個當名稱。
+ */
+export function splitSessionName(name: string): { name: string; time: string | null } {
+  const match = name.match(/^(.*?)\s*[|｜]\s*(.+)$/);
+  return match && match[1] ? { name: match[1], time: match[2] } : { name, time: null };
+}
+
 /**
  * 加入一人前後的人數，給後台超收前的確認提示，例如「名額 30 人，目前已報 30 人，加入後變成 31 人（超過名額 1 人）」。
  * 加入後沒超過（例如成對課程裡還有空位的那堂）不寫超過；名額不限只寫目前人數。
