@@ -92,7 +92,7 @@ export function RegionField({ region }: { region?: Region }) {
 }
 
 /**
- * 場地的兩個 LINE 群組連結（選填）。報名這個場地、勾了前一天準備或參加即席唱詩班的人，
+ * 場地的兩個 LINE 群組連結（選填）。報名這個場地、勾了任一項服務或參加即席唱詩班的人，
  * 確認信裡會有對應的連結與 QR Code。每年群組不同，複製新年度時不沿用。
  */
 export function LineGroupFields({
@@ -103,7 +103,7 @@ export function LineGroupFields({
   choirLineUrl: string | null;
 }) {
   const fields = [
-    { name: "volunteerLineUrl", label: "志工 LINE 群組連結", value: volunteerLineUrl, who: "勾了「前一天準備」的人" },
+    { name: "volunteerLineUrl", label: "志工 LINE 群組連結", value: volunteerLineUrl, who: "勾了任一項服務（前一天準備、中翻英翻譯、當天接待、活動後復原）的人" },
     { name: "choirLineUrl", label: "即席唱詩班 LINE 群組連結", value: choirLineUrl, who: "參加即席唱詩班的人" },
   ];
   return (

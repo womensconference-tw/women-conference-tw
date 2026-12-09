@@ -257,7 +257,8 @@ const zh = {
     },
     // 她那間教堂的 LINE 群組（勾了前一天準備、參加即席唱詩班的人才有）。
     lineGroups: {
-      volunteerHint: "如果您已報名參加支援大會前一天的準備工作，請點選下列連結加入 LINE 群組",
+      volunteerHint:
+        "如果您已報名參加大會的服務工作（前一天準備、中翻英翻譯、當天接待或活動後復原），請點選下列連結加入 LINE 群組",
       choirHint: "如果您已報名參加即席唱詩班，請點選下列連結加入 LINE 群組",
       volunteerName: (venue: string) => `${venue}志工群組`,
       choirName: (venue: string) => `${venue}即席唱詩班群組`,
@@ -555,7 +556,7 @@ const en = {
     },
     lineGroups: {
       volunteerHint:
-        "If you signed up to help prepare the day before the conference, please use this link to join the LINE group",
+        "If you signed up to serve at the conference (preparing the day before, translation, reception or cleanup), please use this link to join the LINE group",
       choirHint: "If you signed up for the impromptu choir, please use this link to join the LINE group",
       volunteerName: (venue: string) => `${venue} volunteer group`,
       choirName: (venue: string) => `${venue} impromptu choir group`,
