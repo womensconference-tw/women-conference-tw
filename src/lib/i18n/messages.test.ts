@@ -61,7 +61,6 @@ describe("介面文字對照檔", () => {
 describe("求助指引", () => {
   const guidanceKeys = [
     "landing.closedDescription",
-    "register.errors.portraitConsentRequired",
     "lookup.closedDescription",
     "lookup.errors.notFound",
     "email.footer",

@@ -345,7 +345,7 @@ describe("完整名單與支聯會簡表", () => {
   it("總管理員匯出的完整名單有全部報名與 Email、服務意願", async () => {
     const rows = await rowsFor("head@example.com", "full_roster");
     expect(names(rows)).toEqual(["王一", "王五", "王二", "王三", "王四"]);
-    expect(byHeader(rows, "王一")).toMatchObject({ Email: "one@example.com", 即席唱詩班: "女高音1", 事前準備志工: "是" });
+    expect(byHeader(rows, "王一")).toMatchObject({ Email: "one@example.com", 即席唱詩班: "女高音1", 事前準備志工: "是", 肖像授權: "同意" });
   });
 
   it("支聯會簡表：每個支會各場地的有效報名人數，加上小計與總計", async () => {

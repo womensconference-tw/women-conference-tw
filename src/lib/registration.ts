@@ -56,7 +56,8 @@ export type RegistrationInput = {
   services: string[];
   /** 要不要領取紙本手冊；null 表示還沒選，送出時會被擋下。 */
   printedHandbook: boolean | null;
-  portraitConsent: boolean;
+  /** 同不同意肖像使用授權；不同意也能報名。null 表示還沒選，送出時會被擋下。 */
+  portraitConsent: boolean | null;
   /**
    * 身分類別（REGISTRANT_ROLES）。null 是沒送來（還沒更新的舊版頁面）：
    * 新增時當成與會姐妹，修改時保留原本的。
@@ -249,7 +250,8 @@ export function registrationInputFrom(input: unknown): RegistrationInput {
     services: Array.isArray(raw.services) ? items("services") : [""],
     // 不是 true 或 false 就當成還沒選，交給欄位檢查擋下，不默默當成不要。
     printedHandbook: typeof raw.printedHandbook === "boolean" ? raw.printedHandbook : null,
-    portraitConsent: raw.portraitConsent === true,
+    // 不是 true 或 false 就當成還沒選，交給欄位檢查擋下。
+    portraitConsent: typeof raw.portraitConsent === "boolean" ? raw.portraitConsent : null,
     // 沒送來是舊版頁面（見 RegistrationInput.role）；其他不是字串的換成空字串，交給欄位檢查擋下。
     role: raw.role === undefined || raw.role === null ? null : text("role"),
   };
@@ -283,7 +285,7 @@ export function validateRegistration(input: RegistrationInput): RegistrationErro
   if (!UUID_PATTERN.test(input.stakeId)) errors.stake = "stakeRequired";
   if (!UUID_PATTERN.test(input.wardId)) errors.ward = "wardRequired";
 
-  if (input.portraitConsent !== true) errors.portraitConsent = "portraitConsentRequired";
+  if (typeof input.portraitConsent !== "boolean") errors.portraitConsent = "portraitConsentRequired";
 
   return errors;
 }
@@ -481,7 +483,7 @@ export function nextRegistrationInput(previous: RegistrationInput): Registration
     choirPart: null,
     services: [],
     printedHandbook: null,
-    portraitConsent: false,
+    portraitConsent: null,
     role: "attendee",
   };
 }

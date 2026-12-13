@@ -181,25 +181,41 @@ describe("課程的自備物品", () => {
     })),
   };
 
-  it("課程選項直接用紅字列出自備物品，不用展開", async () => {
+  it("自備物品先收起來；按「展開」才看得到、按「收起」收回，都是紅字，每次展開收起都不會改到選的課", async () => {
     const user = userEvent.setup();
     render(<RegistrationForm locale="zh" options={withSupplies} edit={edit} />);
     await user.click(button("修改課程"));
+    const selected = () => [radio("上午", /^拼布/).checked, radio("上午", /^插花/).checked];
 
-    const flowers = radio("上午", /^插花/);
-    expect(flowers.labels?.[0].textContent).toMatch(/講師\s*黃蘋 姐妹\s*自備物品\s*剪刀1把/);
-    expect(screen.getByText("剪刀1把").closest(".text-destructive")).toBeTruthy();
-    expect(screen.queryByText("展開")).toBeNull();
-    // 沒有自備物品的課不顯示這一行。
-    expect(radio("上午", /^拼布/).labels?.[0].textContent).not.toContain("自備物品");
+    // 選項的名稱仍有課名和講師，自備物品不算在裡面。
+    expect(radio("上午", /^插花\s*講師\s*黃蘋 姐妹$/)).toBeTruthy();
+
+    const supplies = screen.getByText("剪刀1把");
+    expect(supplies.className).toContain("text-destructive");
+    const details = supplies.closest("details")!;
+    expect(details.open).toBe(false);
+    expect(within(details).getByText("自備物品").className).toContain("text-destructive");
+    // 沒有自備物品的課沒有「展開」。
+    expect(within(group("上午")).queryAllByText("展開")).toHaveLength(1);
+    expect(selected()).toEqual([true, false]);
+
+    await user.click(within(details).getByText("展開"));
+    expect(details.open).toBe(true);
+    expect(selected()).toEqual([true, false]);
+
+    await user.click(within(details).getByText("收起"));
+    expect(details.open).toBe(false);
+    expect(selected()).toEqual([true, false]);
   });
 
-  it("額滿的課程也看得到自備物品，但仍不能選", async () => {
+  it("額滿的課程也能展開自備物品，但仍不能選", async () => {
     const user = userEvent.setup();
     render(<RegistrationForm locale="zh" options={withSupplies} edit={edit} />);
     await user.click(button("修改課程"));
 
-    expect(screen.getByText("老虎鉗")).toBeTruthy();
+    const details = screen.getByText("老虎鉗").closest("details")!;
+    await user.click(within(details).getByText("展開"));
+    expect(details.open).toBe(true);
     const wreath = radio("午后動態", /^手作花圈/);
     expect(wreath.disabled).toBe(true);
     await user.click(wreath);
@@ -505,7 +521,7 @@ describe("頁面重新讀取選項", () => {
 
     await user.click(radio("午餐", "素食便當"));
     await user.click(button("下一步"));
-    await user.click(screen.getByRole("checkbox", { name: "我已閱讀並同意" }));
+    await user.click(screen.getByRole("radio", { name: "我已閱讀並同意肖像使用授權。" }));
     register.mockResolvedValueOnce({ ok: true, registration: found });
     await user.click(button("確認送出報名"));
 
@@ -520,6 +536,52 @@ describe("頁面重新讀取選項", () => {
     // 課程的順序不影響報名。
     expect((register.mock.lastCall?.[0] as RegistrationInput).courseIds.toSorted()).toEqual([FLOWERS, SINGING]);
     expect(screen.getByRole("heading", { name: "報名完成" })).toBeTruthy();
+  });
+});
+
+describe("肖像使用授權", () => {
+  async function fillToReview(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText("姓名"), "王小美");
+    await user.type(screen.getByLabelText("電話"), "0912345678");
+    await user.click(radio("支聯會", "台北支聯會"));
+    await user.click(radio("支會", "新店支會"));
+    await user.click(button("下一步"));
+    await user.click(radio("場地", "高雄教堂"));
+    await user.click(button("下一步"));
+    await user.click(button("下一步"));
+    await user.click(radio("紙本手冊", /^不需要紙本手冊/));
+    await user.click(button("下一步"));
+  }
+
+  it("說明與完整同意書（先收起來，授權人帶入她的姓名）；沒選同不同意就不送出", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm locale="zh" options={options} />);
+    await fillToReview(user);
+
+    expect(screen.getByText("本活動期間將進行拍照及錄影，作為活動紀錄、教會刊物、網站及相關宣傳用途。")).toBeTruthy();
+    expect(screen.getByText("不同意肖像使用授權，不影響您參加本次姐妹大會。")).toBeTruthy();
+    const full = screen.getByText("閱讀完整肖像使用授權同意書").closest("details")!;
+    expect(full.open).toBe(false);
+    await user.click(screen.getByText("閱讀完整肖像使用授權同意書"));
+    expect(full.open).toBe(true);
+    expect(within(full).getAllByText("授權人：王小美")).toHaveLength(1);
+    expect(within(full).getByText("＊中文僅供參考，僅英文內容具備法律約束力。")).toBeTruthy();
+
+    await user.click(button("確認送出報名"));
+    expect(register).not.toHaveBeenCalled();
+    expect(screen.getByText("請選擇是否同意肖像使用授權。")).toBeTruthy();
+  });
+
+  it("選「我不同意」也能送出，送出的是不同意", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm locale="zh" options={options} />);
+    await fillToReview(user);
+
+    await user.click(screen.getByRole("radio", { name: "我不同意肖像使用授權。" }));
+    register.mockResolvedValueOnce({ ok: false, errors: { form: "notOpen" } });
+    await user.click(button("確認送出報名"));
+
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ portraitConsent: false }), expect.anything());
   });
 });
 
@@ -542,7 +604,7 @@ describe("身分類別", () => {
     await user.click(radio("紙本手冊", /^不需要紙本手冊/));
     await user.click(button("下一步"));
     expect(screen.getByText("身分類別").nextElementSibling?.textContent).toBe("講師");
-    await user.click(screen.getByRole("checkbox", { name: "我已閱讀並同意" }));
+    await user.click(screen.getByRole("radio", { name: "我已閱讀並同意肖像使用授權。" }));
     register.mockResolvedValueOnce({ ok: false, errors: { form: "notOpen" } });
     await user.click(button("確認送出報名"));
 
@@ -627,7 +689,7 @@ describe("預覽報名表", () => {
     await user.click(radio("紙本手冊", /^需要紙本手冊/));
     await user.click(button("下一步"));
     expect(step("肖像權同意與確認")).toBeTruthy();
-    await user.click(screen.getByRole("checkbox", { name: "我已閱讀並同意" }));
+    await user.click(screen.getByRole("radio", { name: "我已閱讀並同意肖像使用授權。" }));
 
     const submit = button("預覽模式不能送出");
     expect((submit as HTMLButtonElement).disabled).toBe(true);

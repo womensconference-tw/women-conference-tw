@@ -83,6 +83,8 @@ const zh = {
     speakerLabel: "講師",
     // 課程的說明欄位當成自備物品，報名表、報名資料與確認信都用紅字標出。
     suppliesLabel: "自備物品",
+    showSupplies: "展開",
+    hideSupplies: "收起",
     pairedWith: (session: string, course: string) => `兩堂連續的課：選這堂會一起選${session}的「${course}」。`,
     sessionAllFull: "這個場次的課程都額滿了。可以選「不選課」，或回上一步改選其他場地。",
     lunchLabel: "午餐",
@@ -110,8 +112,12 @@ const zh = {
     printedHandbookShortYes: "需要",
     printedHandbookShortNo: "不需要",
     // 同意書的內文在 portrait-release.ts（中英文段落數不同，不放在這個對照檔）。
-    portraitConsentHeading: "肖像使用授權同意書",
-    portraitConsentCheckbox: "我已閱讀並同意",
+    portraitConsentHeading: "肖像使用授權同意",
+    portraitConsentSummary: "本活動期間將進行拍照及錄影，作為活動紀錄、教會刊物、網站及相關宣傳用途。",
+    portraitConsentReadFull: "閱讀完整肖像使用授權同意書",
+    portraitConsentAgree: "我已閱讀並同意肖像使用授權。",
+    portraitConsentDecline: "我不同意肖像使用授權。",
+    portraitConsentOptionalHint: "不同意肖像使用授權，不影響您參加本次姐妹大會。",
     reviewHeading: "請確認您的資料",
     reviewEditHint: "要修改哪裡，請按下面的按鈕回到那一步。改好後可以直接回到這一頁。",
     editButtons: ["修改基本資料", "修改場地", "修改課程", "修改午餐與服務"],
@@ -147,7 +153,7 @@ const zh = {
       lunchFull: "您選的午餐剛剛被訂完了，請改選其他午餐。其他資料都還在，不用重填。",
       servicesInvalid: "服務意願有無法辨識的選項，請重新勾選。",
       printedHandbookRequired: "請選擇是否需要紙本手冊。",
-      portraitConsentRequired: "需要同意肖像權才能報名。如有疑問，請聯絡您所屬支會或分會的慈助會會長。",
+      portraitConsentRequired: "請選擇是否同意肖像使用授權。",
       roleInvalid: "請選擇身分類別。",
       notOpen: "目前不在報名期間，報名沒有送出。",
       notFound: "找不到這筆報名，可能已經取消了。請重新查詢。",
@@ -364,6 +370,8 @@ const en = {
     noCourse: "No class",
     speakerLabel: "Speaker",
     suppliesLabel: "Please bring",
+    showSupplies: "Show",
+    hideSupplies: "Hide",
     pairedWith: (session: string, course: string) =>
       `Two-part class: choosing it also chooses "${course}" in ${session}.`,
     sessionAllFull:
@@ -393,8 +401,13 @@ const en = {
     printedHandbookNo: "I don't need a printed handbook (go paperless, care for the earth)",
     printedHandbookShortYes: "Yes",
     printedHandbookShortNo: "No",
-    portraitConsentHeading: "Release to Use Image",
-    portraitConsentCheckbox: "I have read this and agree",
+    portraitConsentHeading: "Release to use image",
+    portraitConsentSummary:
+      "Photos and videos will be taken during the conference for the event record, Church publications, websites and related promotion.",
+    portraitConsentReadFull: "Read the full Release to Use Image",
+    portraitConsentAgree: "I have read and agree to the release to use my image.",
+    portraitConsentDecline: "I do not agree to the release to use my image.",
+    portraitConsentOptionalHint: "Not agreeing will not affect your attendance at the conference.",
     reviewHeading: "Please check your details",
     reviewEditHint:
       "To change something, press a button below to go back to that step. When you're done, you can come straight back here.",
@@ -437,8 +450,7 @@ const en = {
         "The lunch you chose has just sold out. Please choose another lunch. Everything else you entered is still here.",
       servicesInvalid: "Some of your service choices weren't recognised. Please tick them again.",
       printedHandbookRequired: "Please choose whether you need a printed handbook.",
-      portraitConsentRequired:
-        "You need to agree to the photo consent to register. If you have questions, please contact your ward or branch Relief Society president.",
+      portraitConsentRequired: "Please choose whether you agree to the release to use your image.",
       roleInvalid: "Please choose your role.",
       notOpen: "Registration is not open right now. Your registration was not submitted.",
       notFound:

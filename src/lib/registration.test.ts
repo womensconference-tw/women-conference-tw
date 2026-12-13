@@ -252,10 +252,26 @@ describe("送出報名", () => {
     expect(isRegistrationNumber(result.registration.registrationNumber!)).toBe(true);
   });
 
-  it("沒有同意肖像權不能送出", async () => {
-    const result = await submit(validInput({ portraitConsent: false }));
+  it("沒有選同不同意肖像使用授權不能送出", async () => {
+    const result = await submit(validInput({ portraitConsent: null }));
 
     expect(result).toEqual({ ok: false, errors: { portraitConsent: "portraitConsentRequired" } });
+  });
+
+  it("不同意肖像使用授權也能報名，同意時間存成空值；同意的存下時間", async () => {
+    const declined = await submit(validInput({ portraitConsent: false }));
+    const agreed = await submit(validInput({ name: "王大美", phone: "0922333444", portraitConsent: true }));
+    if (!declined.ok || !agreed.ok) throw new Error(JSON.stringify({ declined, agreed }));
+
+    const rows = must(
+      await admin
+        .from("registrations")
+        .select("id, portrait_consented_at")
+        .in("id", [declined.registration.id, agreed.registration.id]),
+    );
+    const consentedAt = new Map(rows.map((row) => [row.id, row.portrait_consented_at]));
+    expect(consentedAt.get(declined.registration.id)).toBeNull();
+    expect(consentedAt.get(agreed.registration.id)).not.toBeNull();
   });
 
   it.each([
@@ -1500,10 +1516,16 @@ describe("直接呼叫資料庫的送出函式", () => {
       .single<{ name: string; email: string | null; line_id: string | null }>();
   }
 
-  it.each([false, null])("肖像權同意是 %s 時被拒絕", async (consent) => {
-    const { error } = await callDirectly({ p_portrait_consent: consent });
+  it("沒選同不同意肖像使用授權（null）時被拒絕", async () => {
+    const { error } = await callDirectly({ p_portrait_consent: null });
 
     expect(error?.message).toBe("portrait_consent_required");
+  });
+
+  it("不同意肖像使用授權（false）也能報名", async () => {
+    const { error } = await callDirectly({ p_portrait_consent: false });
+
+    expect(error).toBeNull();
   });
 
   it("姓名只有看不見的空白時被拒絕", async () => {
@@ -1686,7 +1708,7 @@ describe("代報", () => {
         choirPart: null,
       services: [],
       printedHandbook: null,
-      portraitConsent: false,
+      portraitConsent: null,
       role: "attendee",
     });
   });
