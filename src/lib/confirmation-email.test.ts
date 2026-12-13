@@ -749,8 +749,8 @@ describe("確認信的自備物品提醒", () => {
     expect(sent[0].text).toContain("Please bring: A pair of scissors and a small bowl");
   });
 
-  it("取消信沒有提醒，但資料表仍列出課程", async () => {
-    const registration = await registered({ courseIds: [otherCourseId] });
+  it.each(["zh", "en"] as const)("取消信（%s）只列課名，完全不提自備物品", async (locale) => {
+    const registration = await registered({ courseIds: [otherCourseId] }, locale);
     must(
       await admin
         .from("registrations")
@@ -761,8 +761,13 @@ describe("確認信的自備物品提醒", () => {
 
     await sendConfirmationEmail(serverClient(), registration.id, "cancelled", send);
 
-    expect(sent[0].text).not.toContain(REMINDER);
-    expect(sent[0].text).toContain("第一場 10:00：插花");
+    const [message] = sent;
+    expect(message.text).toContain(locale === "zh" ? "第一場 10:00：插花" : "Session 1, 10:00: Flower arranging");
+    for (const body of [message.text, message.html]) {
+      for (const word of ["自備物品", "Please bring", "Reminder", "剪刀", "scissors"]) {
+        expect(body, word).not.toContain(word);
+      }
+    }
   });
 
   it("女高音2 也收到唱詩班的聲部", async () => {

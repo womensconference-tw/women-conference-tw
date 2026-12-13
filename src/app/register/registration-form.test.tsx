@@ -566,7 +566,7 @@ describe("肖像使用授權", () => {
     await user.click(screen.getByText("閱讀完整肖像使用授權同意書"));
     expect(full.open).toBe(true);
     expect(within(full).getAllByText("授權人：王小美")).toHaveLength(1);
-    expect(within(full).getByText("＊中文僅供參考，僅英文內容具備法律約束力。")).toBeTruthy();
+    expect(within(full).getByText("*中文僅供參考，僅英文內容具備法律約束力。")).toBeTruthy();
 
     await user.click(button("確認送出報名"));
     expect(register).not.toHaveBeenCalled();

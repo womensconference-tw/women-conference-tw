@@ -60,7 +60,7 @@ const RELEASE_EN: Release = {
 
 /** 肖像使用授權同意書的中文：僅供參考。 */
 const RELEASE_ZH: Release = {
-  translation: { note: "＊中文僅供參考，僅英文內容具備法律約束力。", originalLabel: "英文原文（具法律約束力）" },
+  translation: { note: "*中文僅供參考，僅英文內容具備法律約束力。", originalLabel: "英文原文（具法律約束力）" },
   title: "肖像使用授權同意書",
   intro: [
     "本肖像使用授權同意書（以下簡稱「本同意書」）係由 Intellectual Reserve, Inc.（以下簡稱「IRI」）與下列授權人雙方所訂立之協議及授權文件：",
@@ -68,7 +68,7 @@ const RELEASE_ZH: Release = {
   grantorLabel: "授權人：",
   sections: [
     {
-      heading: "條款與條件",
+      heading: "條款與條件（Terms and Conditions）",
       paragraphs: [
         "基於本同意書所載雙方相互作出的承諾與約定，以及其他充分且有價值之對價，授權人與 Intellectual Reserve, Inc.（以下簡稱「IRI」）茲同意下列條款：",
       ],

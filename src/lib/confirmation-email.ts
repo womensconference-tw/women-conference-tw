@@ -168,14 +168,20 @@ async function confirmationEmail(
   t: Messages,
   lookupUrl: string | undefined,
 ): Promise<Omit<EmailMessage, "to">> {
+  // 取消信只列課名，不提自備物品，免得她以為還要到場。
+  const cancelled = kind === "cancelled";
   const allRows: (SummaryRow & { supplies?: string })[] = [
     ...(registrationNumber ? [{ label: t.register.done.registrationNumberLabel, value: registrationNumber }] : []),
     ...rows,
-    ...courses.map(({ session, course, supplies }) => ({ label: session, value: course, supplies })),
+    ...courses.map(({ session, course, supplies }) => ({
+      label: session,
+      value: course,
+      ...(supplies && !cancelled ? { supplies } : {}),
+    })),
     ...extraRows,
   ];
   const supplies =
-    kind === "cancelled"
+    cancelled
       ? []
       : courses.flatMap(({ course, supplies }) => (supplies ? [{ label: course, value: supplies }] : []));
   const suppliesLine = (supplies: string) => `${t.register.suppliesLabel}${t.email.labelSeparator}${supplies}`;
