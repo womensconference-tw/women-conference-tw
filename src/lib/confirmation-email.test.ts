@@ -281,6 +281,7 @@ describe("寄確認信", () => {
         choirPart: null,
         services: [],
         printedHandbook: true,
+        portraitConsent: true,
         role: "attendee",
       },
       submissionKey: key,

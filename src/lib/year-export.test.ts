@@ -173,7 +173,7 @@ async function registered(overrides: Partial<StaffRegistrationInput> = {}, local
 /** 後台修改報名的內容：沿用 input 的聯絡資料與選擇，再蓋上 overrides。 */
 function changes(overrides: Partial<StaffRegistrationChanges> = {}): StaffRegistrationChanges {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { name, stakeId: _stake, wardId: _ward, portraitConsent, ...rest } = input();
+  const { name, stakeId: _stake, wardId: _ward, ...rest } = input();
   return { ...rest, ...overrides };
 }
 

@@ -415,6 +415,7 @@ describe("後台修改報名時讀出的報名", () => {
       choirPart: null,
       services: [],
       printedHandbook: true,
+      portraitConsent: true,
       role: "speaker",
       status: "registered",
       stakeName: "測試台北支聯會",

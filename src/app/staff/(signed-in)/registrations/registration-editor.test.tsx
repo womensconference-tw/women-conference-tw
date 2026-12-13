@@ -63,6 +63,7 @@ const registration: RegistrationForEdit = {
   choirPart: null,
   services: [],
   printedHandbook: false,
+  portraitConsent: true,
   role: "attendee",
   status: "registered",
   stakeName: "台北支聯會",

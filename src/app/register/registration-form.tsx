@@ -508,64 +508,62 @@ export function RegistrationForm({
               ))}
             </div>
           </section>
-          {/* 修改時不再問肖像使用授權（存下的是報名時的選擇）。 */}
-          {!edit && (
-            <div className="rounded-lg border-2 border-input p-4 sm:p-6">
-            <fieldset data-field="portraitConsent" className="flex flex-col gap-3">
-              <legend className="mb-2 text-heading font-bold">{t.register.portraitConsentHeading}</legend>
-              <p>{t.register.portraitConsentSummary}</p>
-              {/* 完整同意書很長：先收起來，按連結才展開，展開後放在可以捲動的框裡。 */}
-              <details className="group">
-                <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-1 font-medium text-primary underline underline-offset-4 [&::-webkit-details-marker]:hidden">
-                  {t.register.portraitConsentReadFull}
-                  <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
-                </summary>
-                <div
-                  role="region"
-                  aria-label={t.register.portraitConsentReadFull}
-                  tabIndex={0}
-                  className="mt-2 flex max-h-[60vh] flex-col gap-4 overflow-y-auto rounded-lg border-2 border-input bg-background p-4 leading-relaxed"
-                >
-                  <ReleaseText release={PORTRAIT_RELEASES[locale]} grantor={input.name.trim()} />
-                  {PORTRAIT_RELEASES[locale].translation && (
-                    <>
-                      <p className="font-semibold">{PORTRAIT_RELEASES[locale].translation.note}</p>
-                      <details>
-                        <summary className="flex min-h-(--button-min-height) cursor-pointer items-center font-semibold underline underline-offset-4">
-                          {PORTRAIT_RELEASES[locale].translation.originalLabel}
-                        </summary>
-                        <div lang="en" className="mt-2 flex flex-col gap-4">
-                          <ReleaseText release={PORTRAIT_RELEASES.en} grantor={input.name.trim()} />
-                        </div>
-                      </details>
-                    </>
-                  )}
-                </div>
-              </details>
-              <hr className="my-2 border-input" />
-              <FieldError field="portraitConsent" errors={errors} t={t} />
-              {[
-                [true, t.register.portraitConsentAgree],
-                [false, t.register.portraitConsentDecline],
-              ].map(([value, label]) => (
-                <label key={String(value)} className={choiceClass}>
-                  <input
-                    type="radio"
-                    name="portraitConsent"
-                    className={radioClass}
-                    checked={input.portraitConsent === value}
-                    onChange={() => update({ portraitConsent: value as boolean })}
-                    {...errorAria("portraitConsent", errors, "portrait-consent-hint")}
-                  />
-                  {label}
-                </label>
-              ))}
-              <p id="portrait-consent-hint" className="text-foreground/75">
-                {t.register.portraitConsentOptionalHint}
-              </p>
-            </fieldset>
-            </div>
-          )}
+          {/* 修改時也在這裡，選好她原本的選擇，可以改。 */}
+          <div className="rounded-lg border-2 border-input p-4 sm:p-6">
+          <fieldset data-field="portraitConsent" className="flex flex-col gap-3">
+            <legend className="mb-2 text-heading font-bold">{t.register.portraitConsentHeading}</legend>
+            <p>{t.register.portraitConsentSummary}</p>
+            {/* 完整同意書很長：先收起來，按連結才展開，展開後放在可以捲動的框裡。 */}
+            <details className="group">
+              <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-1 font-medium text-primary underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+                {t.register.portraitConsentReadFull}
+                <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div
+                role="region"
+                aria-label={t.register.portraitConsentReadFull}
+                tabIndex={0}
+                className="mt-2 flex max-h-[60vh] flex-col gap-4 overflow-y-auto rounded-lg border-2 border-input bg-background p-4 leading-relaxed"
+              >
+                <ReleaseText release={PORTRAIT_RELEASES[locale]} grantor={input.name.trim()} />
+                {PORTRAIT_RELEASES[locale].translation && (
+                  <>
+                    <p className="font-semibold">{PORTRAIT_RELEASES[locale].translation.note}</p>
+                    <details>
+                      <summary className="flex min-h-(--button-min-height) cursor-pointer items-center font-semibold underline underline-offset-4">
+                        {PORTRAIT_RELEASES[locale].translation.originalLabel}
+                      </summary>
+                      <div lang="en" className="mt-2 flex flex-col gap-4">
+                        <ReleaseText release={PORTRAIT_RELEASES.en} grantor={input.name.trim()} />
+                      </div>
+                    </details>
+                  </>
+                )}
+              </div>
+            </details>
+            <hr className="my-2 border-input" />
+            <FieldError field="portraitConsent" errors={errors} t={t} />
+            {[
+              [true, t.register.portraitConsentAgree],
+              [false, t.register.portraitConsentDecline],
+            ].map(([value, label]) => (
+              <label key={String(value)} className={choiceClass}>
+                <input
+                  type="radio"
+                  name="portraitConsent"
+                  className={radioClass}
+                  checked={input.portraitConsent === value}
+                  onChange={() => update({ portraitConsent: value as boolean })}
+                  {...errorAria("portraitConsent", errors, "portrait-consent-hint")}
+                />
+                {label}
+              </label>
+            ))}
+            <p id="portrait-consent-hint" className="text-foreground/75">
+              {t.register.portraitConsentOptionalHint}
+            </p>
+          </fieldset>
+          </div>
           <div data-field="form" tabIndex={-1}>
             <FieldError field="form" errors={errors} t={t} />
           </div>
@@ -1350,7 +1348,7 @@ function initialEditState(registration: FoundRegistration, options: Registration
     ...extraInputOf(choices.extras),
     choirPart: registration.choirPart,
     services: registration.services,
-    portraitConsent: true,
+    portraitConsent: registration.portraitConsent,
     role: registration.role,
   };
   return { input, choices };

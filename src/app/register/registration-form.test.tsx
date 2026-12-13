@@ -107,6 +107,7 @@ const found: FoundRegistration = {
   choirPart: null,
   services: [],
   printedHandbook: false,
+  portraitConsent: true,
   role: "attendee",
   status: "registered",
   stakeName: "台北支聯會",
@@ -582,6 +583,42 @@ describe("肖像使用授權", () => {
     await user.click(button("確認送出報名"));
 
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ portraitConsent: false }), expect.anything());
+  });
+});
+
+describe("修改報名時的肖像使用授權", () => {
+  it("確認頁選好她原本的選擇；改成不同意後送出", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm locale="zh" options={options} edit={edit} />);
+
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "我已閱讀並同意肖像使用授權。" }).checked).toBe(true);
+    await user.click(screen.getByRole("radio", { name: "我不同意肖像使用授權。" }));
+    updateMine.mockResolvedValueOnce({ ok: true, registration: { ...found, portraitConsent: false } });
+    await user.click(button("確認送出修改"));
+
+    expect(updateMine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ changes: expect.objectContaining({ portraitConsent: false }) }),
+    );
+  });
+
+  it("原本不同意的，確認頁選好「我不同意」，可以改成同意", async () => {
+    const user = userEvent.setup();
+    render(
+      <RegistrationForm
+        locale="zh"
+        options={options}
+        edit={{ ...edit, registration: { ...found, portraitConsent: false } }}
+      />,
+    );
+
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "我不同意肖像使用授權。" }).checked).toBe(true);
+    await user.click(screen.getByRole("radio", { name: "我已閱讀並同意肖像使用授權。" }));
+    updateMine.mockResolvedValueOnce({ ok: true, registration: found });
+    await user.click(button("確認送出修改"));
+
+    expect(updateMine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ changes: expect.objectContaining({ portraitConsent: true }) }),
+    );
   });
 });
 

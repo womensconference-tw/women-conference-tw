@@ -83,7 +83,7 @@ function inputOf(registration: RegistrationForEdit): StaffRegistrationInput {
     choirPart: registration.choirPart,
     services: registration.services,
     printedHandbook: registration.printedHandbook,
-    portraitConsent: true,
+    portraitConsent: registration.portraitConsent,
     role: registration.role,
   };
 }
@@ -444,28 +444,26 @@ export function RegistrationEditor({
         </fieldset>
       </Section>
 
-      {!registration && (
-        <fieldset className="flex flex-col gap-2" aria-invalid={errors.portraitConsent ? true : undefined}>
-          <legend className="mb-1 font-semibold">
-            肖像使用授權<span className="text-destructive">＊</span>
-          </legend>
-          {[
-            [true, "同意"],
-            [false, "不同意（不影響參加大會）"],
-          ].map(([value, text]) => (
-            <label key={String(value)} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="portraitConsent"
-                checked={input.portraitConsent === value}
-                onChange={() => update({ portraitConsent: value as boolean })}
-                className="size-5"
-              />
-              {text}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <fieldset className="flex flex-col gap-2" aria-invalid={errors.portraitConsent ? true : undefined}>
+        <legend className="mb-1 font-semibold">
+          肖像使用授權<span className="text-destructive">＊</span>
+        </legend>
+        {[
+          [true, "同意"],
+          [false, "不同意（不影響參加大會）"],
+        ].map(([value, text]) => (
+          <label key={String(value)} className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="portraitConsent"
+              checked={input.portraitConsent === value}
+              onChange={() => update({ portraitConsent: value as boolean })}
+              className="size-5"
+            />
+            {text}
+          </label>
+        ))}
+      </fieldset>
 
       <button
         disabled={pending}

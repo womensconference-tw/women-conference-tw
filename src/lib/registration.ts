@@ -66,15 +66,16 @@ export type RegistrationInput = {
 };
 
 /**
- * 修改報名時可以改的部分：聯絡資料（電話、Email、LINE ID）與場地以後的每一步。
- * 姓名、支聯會、支會不能改，肖像權已經同意過；有沒有電話在報名時就決定了，noPhone 要和原本的一樣。
+ * 修改報名時可以改的部分：聯絡資料（電話、Email、LINE ID）、場地以後的每一步，以及同不同意肖像使用授權。
+ * 姓名、支聯會、支會不能改；有沒有電話在報名時就決定了，noPhone 要和原本的一樣。
+ * 肖像使用授權是 null 時（還沒更新的舊版頁面沒送來）保留原本的。
  */
-export type RegistrationChanges = Omit<RegistrationInput, "name" | "stakeId" | "wardId" | "portraitConsent">;
+export type RegistrationChanges = Omit<RegistrationInput, "name" | "stakeId" | "wardId">;
 
-/** 報名表內容裡修改時會送出的部分；姓名、支聯會、支會、肖像權同意不送。 */
+/** 報名表內容裡修改時會送出的部分；姓名、支聯會、支會不送。 */
 export function changesOf(input: RegistrationInput): RegistrationChanges {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { name, stakeId, wardId, portraitConsent, ...changes } = input;
+  const { name, stakeId, wardId, ...changes } = input;
   return changes;
 }
 
@@ -148,6 +149,8 @@ export type Registration = {
   choirPart: ChoirPart | null;
   services: Service[];
   printedHandbook: boolean;
+  /** 同不同意肖像使用授權。 */
+  portraitConsent: boolean;
   role: RegistrantRole;
 };
 
@@ -632,6 +635,8 @@ function changeParams(changes: RegistrationChanges) {
     p_services: changes.services,
     p_printed_handbook: changes.printedHandbook,
     p_role: changes.role,
+    // null（舊版頁面沒送來）時保留原本的。
+    p_portrait_consent: changes.portraitConsent,
   };
 }
 
@@ -886,6 +891,7 @@ async function saved(
       choirPart: data.choir_part,
       services: data.services,
       printedHandbook: data.printed_handbook,
+      portraitConsent: data.portrait_consented_at !== null,
       role: data.role,
     },
   };
@@ -918,6 +924,8 @@ type RegistrationRow = {
   choir_part: ChoirPart | null;
   services: Service[];
   printed_handbook: boolean;
+  /** 不同意肖像使用授權時是 null。 */
+  portrait_consented_at: string | null;
   role: RegistrantRole;
 };
 
@@ -997,6 +1005,7 @@ export async function lookupRegistration(
       choirPart: row.choir_part,
       services: row.services,
       printedHandbook: row.printed_handbook,
+      portraitConsent: row.portrait_consented_at !== null,
       role: row.role,
       status: row.status,
       stakeName: localized(row, "stake_name", locale),

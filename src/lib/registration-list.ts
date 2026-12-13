@@ -149,7 +149,7 @@ export async function getRegistrationForEdit(
   const { data, error } = await supabase
     .from("registrations")
     .select(
-      "id, name, phone, registration_number, email, line_id, stake_id, ward_id, venue_id, lunch_option_id, choir_part, services, printed_handbook, role, status, stakes(name_zh), wards(name_zh), conferences(is_current, personal_data_cleared_at), registration_courses(course_id)",
+      "id, name, phone, registration_number, email, line_id, stake_id, ward_id, venue_id, lunch_option_id, choir_part, services, printed_handbook, portrait_consented_at, role, status, stakes(name_zh), wards(name_zh), conferences(is_current, personal_data_cleared_at), registration_courses(course_id)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -171,6 +171,7 @@ export async function getRegistrationForEdit(
     choirPart: row.choir_part,
     services: row.services,
     printedHandbook: row.printed_handbook,
+    portraitConsent: row.portrait_consented_at !== null,
     role: row.role,
     status: row.status,
     stakeName: row.stakes?.name_zh ?? "",
@@ -194,6 +195,7 @@ type EditRow = {
   choir_part: ChoirPart | null;
   services: Service[];
   printed_handbook: boolean;
+  portrait_consented_at: string | null;
   role: RegistrantRole;
   status: RegistrationStatus;
   stakes: { name_zh: string } | null;

@@ -43,7 +43,7 @@ export async function updateMine(input: unknown): Promise<SubmitResult> {
   const result = await updateRegistration(createServiceClient(), {
     registrationId: typeof raw.registrationId === "string" ? raw.registrationId : "",
     lookup: lookupInputFrom(raw.lookup),
-    // 姓名、支聯會、支會、肖像權同意不能改，送來了也不用。
+    // 姓名、支聯會、支會不能改，送來了也不用。
     changes: changesOf(registrationInputFrom(raw.changes)),
     submissionKey,
   });

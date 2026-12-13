@@ -48,7 +48,7 @@ export async function addRegistration(
   return withFullOptions(result);
 }
 
-/** 修改報名：哪一筆、修改後的內容（姓名、支聯會、支會、肖像權同意送來了也不用）。送出編號同新增。 */
+/** 修改報名：哪一筆、修改後的內容（姓名、支聯會、支會送來了也不用）。送出編號同新增。 */
 export async function editRegistration(
   registrationId: unknown,
   input: unknown,
