@@ -308,13 +308,18 @@ function StoppedStatus({ stopped }: { stopped: boolean }) {
   );
 }
 
-/** 課程的欄位：課名、講師、說明、教室、名額、排序。 */
+/** 課程的欄位：課名、講師、自備物品（資料庫的說明欄位）、教室、名額、排序。 */
 function CourseFields({ course, position }: { course?: ProgrammeCourse; position: number }) {
   return (
     <>
       <TextPair name="name" label="課名" zh={course?.nameZh} en={course?.nameEn} required />
       <TextPair name="speaker" label="講師" zh={course?.speakerZh} en={course?.speakerEn} />
-      <TextPair name="description" label="說明" zh={course?.descriptionZh} en={course?.descriptionEn} multiline />
+      <div className="flex flex-col gap-1">
+        <TextPair name="description" label="自備物品" zh={course?.descriptionZh} en={course?.descriptionEn} multiline />
+        <span className="text-sm text-muted-foreground">
+          只寫要帶的東西，例如「剪刀1把、小瓷碗1個」。前面不用加「需自備」：報名表、確認信會自動用紅字標上「自備物品」。不用帶東西就留白。
+        </span>
+      </div>
       <div className="flex flex-col gap-1">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
@@ -336,7 +341,7 @@ function CourseFields({ course, position }: { course?: ProgrammeCourse; position
           </label>
         </div>
         <span className="text-sm text-muted-foreground">
-          只有後台看得到，報名者在前台看不到，會印在名牌背面；用英文報名的姐妹，名牌印英文教室。不要寫在說明裡。換教室時記得一併調整名額。
+          只有後台看得到，報名者在前台看不到，會印在名牌背面；用英文報名的姐妹，名牌印英文教室。不要寫在自備物品裡。換教室時記得一併調整名額。
         </span>
       </div>
       <NumberFields capacity={course?.capacity ?? null} position={position} />
