@@ -109,8 +109,9 @@ type Registration = {
   venueId: string;
   /** 午餐的中英文名稱；沒選午餐是 null。 */
   lunch: Bilingual | null;
-  stake: { id: string; name: string; region: Region; position: number };
-  ward: { id: string; name: string; position: number };
+  /** name 是中文；nameEn 是英文，沒填時退回中文（名牌用）。 */
+  stake: { id: string; name: string; nameEn: string; region: Region; position: number };
+  ward: { id: string; name: string; nameEn: string; position: number };
   /** 場次編號 → 課程編號。 */
   courses: Map<string, string>;
 };
@@ -195,7 +196,7 @@ async function loadExportData(
       let query = supabase
         .from("registrations")
         .select(
-          "id, name, phone, registration_number, email, line_id, locale, role, status, choir_part, services, printed_handbook, portrait_consented_at, created_at, is_cross_region, is_suspected_duplicate, venue_id, lunch_option_id, stakes(id, name_zh, position, region), wards(id, name_zh, position), registration_courses(session_id, course_id)",
+          "id, name, phone, registration_number, email, line_id, locale, role, status, choir_part, services, printed_handbook, portrait_consented_at, created_at, is_cross_region, is_suspected_duplicate, venue_id, lunch_option_id, stakes(id, name_zh, name_en, position, region), wards(id, name_zh, name_en, position), registration_courses(session_id, course_id)",
         )
         .eq("conference_id", conferenceId);
       if (afterId) query = query.gt("id", afterId);
@@ -260,10 +261,16 @@ async function loadExportData(
       stake: {
         id: row.stakes?.id ?? "",
         name: row.stakes?.name_zh ?? "",
+        nameEn: row.stakes ? localized(row.stakes, "name", "en") : "",
         region: row.stakes?.region ?? "north",
         position: row.stakes?.position ?? 0,
       },
-      ward: { id: row.wards?.id ?? "", name: row.wards?.name_zh ?? "", position: row.wards?.position ?? 0 },
+      ward: {
+        id: row.wards?.id ?? "",
+        name: row.wards?.name_zh ?? "",
+        nameEn: row.wards ? localized(row.wards, "name", "en") : "",
+        position: row.wards?.position ?? 0,
+      },
       courses: new Map(row.registration_courses.map((choice) => [choice.session_id, choice.course_id])),
     })),
   };
@@ -289,8 +296,8 @@ type RegistrationRow = {
   is_suspected_duplicate: boolean;
   venue_id: string;
   lunch_option_id: string | null;
-  stakes: { id: string; name_zh: string; position: number; region: Region } | null;
-  wards: { id: string; name_zh: string; position: number } | null;
+  stakes: { id: string; name_zh: string; name_en: string | null; position: number; region: Region } | null;
+  wards: { id: string; name_zh: string; name_en: string | null; position: number } | null;
   registration_courses: { session_id: string; course_id: string }[];
 };
 
@@ -326,7 +333,7 @@ function sessionPositions(venues: Venue[]): number[] {
 const sessionLabel = (index: number) => `第${chineseNumber(index + 1)}場次`;
 
 /**
- * 名牌給廠商印：正面姓名、身分類別；背面場地、每個場次的名稱、課程與教室、午餐、手冊。只列有效報名。
+ * 名牌給廠商印：正面姓名、身分類別；背面場地、支聯會、支會、每個場次的名稱、課程與教室、午餐、手冊。只列有效報名。
  * 有這個場次但沒選課填「不選課」；場地沒有這個場次的三欄空白（名牌上不印）；沒填教室的空白。
  * 依報名語言印（#138）：英文報名的列，身分類別以後的內容都用英文，英文沒填的退回中文；
  * 「名牌語言」欄讓廠商分辨。表頭是給廠商看的，一律中文。
@@ -340,6 +347,8 @@ function badgeRows(data: ExportData): string[][] {
       "身分類別",
       "名牌語言",
       "參加教堂",
+      "支聯會",
+      "支會",
       ...positions.flatMap((index) => [sessionLabel(index), `${sessionLabel(index)}課程`, `${sessionLabel(index)}教室`]),
       "午餐",
       "紙本手冊",
@@ -356,6 +365,8 @@ function badgeRows(data: ExportData): string[][] {
           text.roleNames[registration.role] ?? registration.role,
           BADGE_LANGUAGE_LABELS[locale],
           (english ? venue?.nameEn : venue?.name) ?? "",
+          english ? registration.stake.nameEn : registration.stake.name,
+          english ? registration.ward.nameEn : registration.ward.name,
           ...positions.flatMap((index) => {
             const session = venue?.sessions[index];
             if (!session) return ["", "", ""];

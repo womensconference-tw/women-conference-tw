@@ -241,6 +241,8 @@ describe("名牌 CSV", () => {
       "身分類別",
       "名牌語言",
       "參加教堂",
+      "支聯會",
+      "支會",
       "第一場次",
       "第一場次課程",
       "第一場次教室",
@@ -251,35 +253,43 @@ describe("名牌 CSV", () => {
       "紙本手冊",
     ]);
     expect(rows.slice(1)).toEqual([
-      ["王一", "與會姐妹", "中文", "測試金華教堂", "上午 10:00", "拼布", "201", "下午 13:30", "插花", "301", "便當", "需要"],
-      ["王二", "講師", "中文", "測試金華教堂", "上午 10:00", "唱歌", "", "下午 13:30", "不選課", "", "不需要", "不需要"],
-      ["王三", "與會姐妹", "中文", "測試大雅教堂", "大雅上午 10:00", "烘焙", "A1", "", "", "", "不需要", "不需要"],
-      ["王四", "與會姐妹", "中文", "測試大雅教堂", "大雅上午 10:00", "不選課", "", "", "", "", "不需要", "不需要"],
+      ["王一", "與會姐妹", "中文", "測試金華教堂", "測試台北支聯會", "測試新店支會", "上午 10:00", "拼布", "201", "下午 13:30", "插花", "301", "便當", "需要"],
+      ["王二", "講師", "中文", "測試金華教堂", "測試台中支聯會", "測試大雅支會", "上午 10:00", "唱歌", "", "下午 13:30", "不選課", "", "不需要", "不需要"],
+      ["王三", "與會姐妹", "中文", "測試大雅教堂", "測試台北支聯會", "測試新店支會", "大雅上午 10:00", "烘焙", "A1", "", "", "", "不需要", "不需要"],
+      ["王四", "與會姐妹", "中文", "測試大雅教堂", "測試台中支聯會", "測試大雅支會", "大雅上午 10:00", "不選課", "", "", "", "", "不需要", "不需要"],
     ]);
   });
 
-  it("英文報名的印英文：身分、教堂、場次、課程、教室、午餐、手冊；英文沒填的退回中文", async () => {
+  it("英文報名的印英文：身分、教堂、支聯會、支會、場次、課程、教室、午餐、手冊；英文沒填的退回中文", async () => {
     must(await admin.from("registrations").update({ locale: "en" }).in("name", ["王一", "王二", "王四"]));
     must(await admin.from("venues").update({ name_en: "Test Jinhua" }).eq("name_zh", "測試金華教堂"));
     must(await admin.from("sessions").update({ name_en: "Morning 10:00" }).eq("name_zh", "上午 10:00"));
     must(await admin.from("courses").update({ title_en: "Quilting" }).eq("id", quiltingId));
     must(await admin.from("course_classrooms").update({ classroom_en: "Room 201" }).eq("course_id", quiltingId));
     must(await admin.from("lunch_options").update({ name_en: "Bento" }).eq("name_zh", "便當"));
+    must(await admin.from("stakes").update({ name_en: "Taipei Stake" }).eq("name_zh", "測試台北支聯會"));
+    must(await admin.from("wards").update({ name_en: "Xindian Ward" }).eq("name_zh", "測試新店支會"));
 
     const rows = await rowsFor("head@example.com", "badges");
-    // 下午場次、插花、301 教室沒有英文，退回中文。
+    // 下午場次、插花、301 教室沒有英文，退回中文；王二的台中支聯會、大雅支會也是。
     expect(rows.find((row) => row[0] === "王一")).toEqual([
-      "王一", "Attendee", "英文", "Test Jinhua", "Morning 10:00", "Quilting", "Room 201", "下午 13:30", "插花", "301", "Bento", "Yes",
+      "王一", "Attendee", "英文", "Test Jinhua", "Taipei Stake", "Xindian Ward", "Morning 10:00", "Quilting", "Room 201", "下午 13:30", "插花", "301", "Bento", "Yes",
     ]);
     expect(rows.find((row) => row[0] === "王二")).toEqual([
-      "王二", "Instructor", "英文", "Test Jinhua", "Morning 10:00", "唱歌", "", "下午 13:30", "No class", "", "No lunch", "No",
+      "王二", "Instructor", "英文", "Test Jinhua", "測試台中支聯會", "測試大雅支會", "Morning 10:00", "唱歌", "", "下午 13:30", "No class", "", "No lunch", "No",
     ]);
     // 大雅教堂沒有英文名稱，退回中文。
     expect(rows.find((row) => row[0] === "王四")).toEqual([
-      "王四", "Attendee", "英文", "測試大雅教堂", "大雅上午 10:00", "No class", "", "", "", "", "No lunch", "No",
+      "王四", "Attendee", "英文", "測試大雅教堂", "測試台中支聯會", "測試大雅支會", "大雅上午 10:00", "No class", "", "", "", "", "No lunch", "No",
     ]);
     // 中文報名的不受影響。
-    expect(byHeader(rows, "王三")).toMatchObject({ 名牌語言: "中文", 參加教堂: "測試大雅教堂", 第一場次教室: "A1" });
+    expect(byHeader(rows, "王三")).toMatchObject({
+      名牌語言: "中文",
+      參加教堂: "測試大雅教堂",
+      支聯會: "測試台北支聯會",
+      支會: "測試新店支會",
+      第一場次教室: "A1",
+    });
   });
 
   it("教室是換過之後最新的", async () => {
