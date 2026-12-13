@@ -36,10 +36,18 @@ export function RegistrationDetails({
         <DetailRow key={label} label={label} value={value} />
       ))}
       {/* 場次名稱通常含時間、比較長，所以課程一個場次佔兩行：場次、所選課程。 */}
-      {courses.map(({ session, course }, index) => (
+      {/* 課程有自備物品時，在課名下面用紅字標出。 */}
+      {courses.map(({ session, course, supplies }, index) => (
         <div key={index} className={cn("col-span-2", index === 0 && "mt-2")}>
           <dt className="font-semibold">{session}</dt>
           <dd className="wrap-anywhere">{course}</dd>
+          {supplies && (
+            <dd className="wrap-anywhere whitespace-pre-line font-semibold text-destructive">
+              {t.register.suppliesLabel}
+              {t.email.labelSeparator}
+              {supplies}
+            </dd>
+          )}
         </div>
       ))}
       {extraRows.map(({ label, value }, index) => (

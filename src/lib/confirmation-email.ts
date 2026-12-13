@@ -150,9 +150,13 @@ type LineGroup = { hint: string; name: string; url: string; contentId: string };
 /** QR Code 圖片的設定。用 PNG：多數郵件 App 不顯示 SVG。 */
 export const QR_OPTIONS = { type: "png", width: 240, margin: 2, errorCorrectionLevel: "M" } as const;
 
+/** 紅字：自備物品。 */
+const SUPPLIES_COLOR = "#c00";
+
 /**
  * 確認信的主旨與內容（HTML 與純文字兩個版本）。
- * 順序：開頭摘要、LINE 群組、報名資料表（報名編號放在最前面，和完成頁一樣）、查詢說明。
+ * 順序：開頭摘要、自備物品提醒、LINE 群組、報名資料表（報名編號放在最前面，和完成頁一樣）、查詢說明。
+ * 選了的課程有自備物品時（取消信除外），開頭摘要後面用紅字提醒，資料表的課名下面也標出。
  */
 async function confirmationEmail(
   kind: EmailKind,
@@ -164,12 +168,17 @@ async function confirmationEmail(
   t: Messages,
   lookupUrl: string | undefined,
 ): Promise<Omit<EmailMessage, "to">> {
-  const allRows: SummaryRow[] = [
+  const allRows: (SummaryRow & { supplies?: string })[] = [
     ...(registrationNumber ? [{ label: t.register.done.registrationNumberLabel, value: registrationNumber }] : []),
     ...rows,
-    ...courses.map(({ session, course }) => ({ label: session, value: course })),
+    ...courses.map(({ session, course, supplies }) => ({ label: session, value: course, supplies })),
     ...extraRows,
   ];
+  const supplies =
+    kind === "cancelled"
+      ? []
+      : courses.flatMap(({ course, supplies }) => (supplies ? [{ label: course, value: supplies }] : []));
+  const suppliesLine = (supplies: string) => `${t.register.suppliesLabel}${t.email.labelSeparator}${supplies}`;
   const greeting = t.email.greeting(name.trim());
   const intro = t.email.intros[kind];
 
@@ -181,12 +190,16 @@ async function confirmationEmail(
     ...(header
       ? [header.heading, "", ...header.rows.map((row) => `• ${line(row)}`), `★ ${line(header.highlight)}`, ""]
       : []),
+    ...(supplies.length > 0 ? [t.email.suppliesReminder, ...supplies.map((row) => `• ${line(row)}`), ""] : []),
     // 連結單獨一行：有些郵件 App 會把緊接在後面的中文也當成連結的一部分。
     ...lineGroups.flatMap((group) => [group.hint, group.name, group.url, ""]),
     ...(lineGroups.length > 0 ? [t.email.lineGroups.scanHint, ""] : []),
     intro,
     "",
-    ...allRows.map(({ label, value }) => `${label}${t.email.labelSeparator}${value}`),
+    ...allRows.flatMap(({ label, value, supplies }) => [
+      `${label}${t.email.labelSeparator}${value}`,
+      ...(supplies ? [`  ${suppliesLine(supplies)}`] : []),
+    ]),
     "",
     t.email.lookupHint,
     ...(lookupUrl ? [lookupUrl] : []),
@@ -205,6 +218,12 @@ ${
 <strong>★ ${escapeHtml(line(header.highlight))}</strong></p>
 `
     : ""
+}${
+  supplies.length > 0
+    ? `<p style="color:${SUPPLIES_COLOR};font-weight:bold">${escapeHtml(t.email.suppliesReminder)}<br>
+${supplies.map((row) => `• ${escapeHtml(line(row))}`).join("<br>\n")}</p>
+`
+    : ""
 }${lineGroups
     .map(
       (group) => `<p>${escapeHtml(group.hint)}<br>
@@ -216,8 +235,10 @@ ${
 <table style="border-collapse:collapse;margin:16px 0">
 ${allRows
   .map(
-    ({ label, value }) =>
-      `<tr><th style="${cell};white-space:nowrap">${escapeHtml(label)}</th><td style="${cell}">${escapeHtml(value)}</td></tr>`,
+    ({ label, value, supplies }) =>
+      `<tr><th style="${cell};white-space:nowrap">${escapeHtml(label)}</th><td style="${cell}">${escapeHtml(value)}${
+        supplies ? `<br><span style="color:${SUPPLIES_COLOR};font-weight:bold">${escapeHtml(suppliesLine(supplies))}</span>` : ""
+      }</td></tr>`,
   )
   .join("\n")}
 </table>
@@ -361,7 +382,8 @@ type EmailRow = {
       id: string;
       name_zh: string;
       name_en: string;
-      courses: { id: string; title_zh: string; title_en: string }[];
+      /** 說明就是自備物品；舊版資料庫沒有這兩項。 */
+      courses: { id: string; title_zh: string; title_en: string; description_zh?: string; description_en?: string }[];
     }[];
     lunch_options: { id: string; name_zh: string; name_en: string }[];
   };
@@ -377,7 +399,15 @@ function optionsOf(row: EmailRow, locale: Locale): SummaryOptions {
         name: localized(venue, "name", locale),
         sessions: venue.sessions.map((session) => ({
           name: localized(session, "name", locale),
-          courses: session.courses.map((course) => ({ id: course.id, name: localized(course, "title", locale) })),
+          courses: session.courses.map((course) => ({
+            id: course.id,
+            name: localized(course, "title", locale),
+            description: localized(
+              { description_zh: course.description_zh ?? "", description_en: course.description_en ?? "" },
+              "description",
+              locale,
+            ),
+          })),
         })),
         lunchOptions: venue.lunch_options.map((lunch) => ({ id: lunch.id, name: localized(lunch, "name", locale) })),
       },

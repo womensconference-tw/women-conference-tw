@@ -162,9 +162,9 @@ describe("課程的講師", () => {
   });
 });
 
-describe("課程的說明", () => {
-  // 插花有說明和講師；手作花圈有說明但已額滿。
-  const withDescription: RegistrationOptions = {
+describe("課程的自備物品", () => {
+  // 插花要自備物品、有講師；手作花圈要自備物品但已額滿。
+  const withSupplies: RegistrationOptions = {
     ...options,
     venues: options.venues.map((venue) => ({
       ...venue,
@@ -172,52 +172,52 @@ describe("課程的說明", () => {
         ...session,
         courses: session.courses.map((option) =>
           option.id === FLOWERS
-            ? { ...option, description: "帶一把剪刀", speaker: "黃蘋 姐妹" }
+            ? { ...option, description: "剪刀1把", speaker: "黃蘋 姐妹" }
             : option.id === WREATH
-              ? { ...option, description: "材料費另計", isFull: true }
+              ? { ...option, description: "老虎鉗", isFull: true }
               : option,
         ),
       })),
     })),
   };
-  const selected = () => [radio("上午", /^拼布/).checked, radio("上午", /^插花/).checked];
 
-  it("說明先收起來；按「展開」才看得到、按「收起」收回，每次展開收起都不會改到選的課", async () => {
+  it("課程選項直接用紅字列出自備物品，不用展開", async () => {
     const user = userEvent.setup();
-    render(<RegistrationForm locale="zh" options={withDescription} edit={edit} />);
+    render(<RegistrationForm locale="zh" options={withSupplies} edit={edit} />);
     await user.click(button("修改課程"));
 
-    // 選項的名稱仍有課名和講師，說明不算在裡面。
-    expect(radio("上午", /^插花\s*講師\s*黃蘋 姐妹$/)).toBeTruthy();
-
-    const details = screen.getByText("帶一把剪刀").closest("details")!;
-    expect(details.open).toBe(false);
-    expect(within(group("上午")).queryAllByText("展開")).toHaveLength(1);
-    expect(selected()).toEqual([true, false]);
-
-    await user.click(within(details).getByText("展開"));
-    expect(details.open).toBe(true);
-    expect(selected()).toEqual([true, false]);
-
-    await user.click(within(details).getByText("收起"));
-    expect(details.open).toBe(false);
-    expect(selected()).toEqual([true, false]);
+    const flowers = radio("上午", /^插花/);
+    expect(flowers.labels?.[0].textContent).toMatch(/講師\s*黃蘋 姐妹\s*自備物品\s*剪刀1把/);
+    expect(screen.getByText("剪刀1把").closest(".text-destructive")).toBeTruthy();
+    expect(screen.queryByText("展開")).toBeNull();
+    // 沒有自備物品的課不顯示這一行。
+    expect(radio("上午", /^拼布/).labels?.[0].textContent).not.toContain("自備物品");
   });
 
-  it("額滿的課程也能展開說明，但仍不能選", async () => {
+  it("額滿的課程也看得到自備物品，但仍不能選", async () => {
     const user = userEvent.setup();
-    render(<RegistrationForm locale="zh" options={withDescription} edit={edit} />);
+    render(<RegistrationForm locale="zh" options={withSupplies} edit={edit} />);
     await user.click(button("修改課程"));
 
-    const details = screen.getByText("材料費另計").closest("details")!;
-    await user.click(within(details).getByText("展開"));
-    expect(details.open).toBe(true);
-
+    expect(screen.getByText("老虎鉗")).toBeTruthy();
     const wreath = radio("午后動態", /^手作花圈/);
     expect(wreath.disabled).toBe(true);
     await user.click(wreath);
     expect(wreath.checked).toBe(false);
     expect(radio("午后動態", /^健行/).checked).toBe(true);
+  });
+
+  it("確認頁在選了的課程下面用紅字列出自備物品", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm locale="zh" options={withSupplies} edit={edit} />);
+    await user.click(button("修改課程"));
+    await user.click(radio("上午", /^插花/));
+    await user.click(button("改好了，回到確認頁"));
+
+    const supplies = screen.getByText(/自備物品：剪刀1把/);
+    expect(supplies.className).toContain("text-destructive");
+    // 沒選的手作花圈不列。
+    expect(screen.queryByText(/自備物品：老虎鉗/)).toBeNull();
   });
 });
 
@@ -302,7 +302,7 @@ describe("修改報名時換場地", () => {
     expect(screen.getByText("請選一份午餐，或選「不需要」。")).toBeTruthy();
     expect(noneChecked("午餐")).toBe(true);
     // 紙本手冊不屬於場地，照樣是她原本選的。
-    expect(radio("紙本手冊", "不需要紙本手冊").checked).toBe(true);
+    expect(radio("紙本手冊", /^不需要紙本手冊/).checked).toBe(true);
     expect(updateMine).not.toHaveBeenCalled();
 
     // 都重選了才送得出去，送出的只有新選的。
@@ -474,7 +474,7 @@ describe("頁面重新讀取選項", () => {
     await user.click(radio("午后動態", "健行"));
     await user.click(button("下一步"));
     await user.click(radio("午餐", "便當"));
-    await user.click(radio("紙本手冊", "需要紙本手冊"));
+    await user.click(radio("紙本手冊", /^需要紙本手冊/));
     await user.click(button("下一步"));
     expect(step("肖像權同意與確認")).toBeTruthy();
 
@@ -539,7 +539,7 @@ describe("身分類別", () => {
     await user.click(radio("場地", "高雄教堂"));
     await user.click(button("下一步"));
     await user.click(button("下一步"));
-    await user.click(radio("紙本手冊", "不需要紙本手冊"));
+    await user.click(radio("紙本手冊", /^不需要紙本手冊/));
     await user.click(button("下一步"));
     expect(screen.getByText("身分類別").nextElementSibling?.textContent).toBe("講師");
     await user.click(screen.getByRole("checkbox", { name: "我已閱讀並同意" }));
@@ -624,7 +624,7 @@ describe("預覽報名表", () => {
     await user.click(radio("午后動態", "健行"));
     await user.click(button("下一步"));
     await user.click(radio("午餐", "便當"));
-    await user.click(radio("紙本手冊", "需要紙本手冊"));
+    await user.click(radio("紙本手冊", /^需要紙本手冊/));
     await user.click(button("下一步"));
     expect(step("肖像權同意與確認")).toBeTruthy();
     await user.click(screen.getByRole("checkbox", { name: "我已閱讀並同意" }));

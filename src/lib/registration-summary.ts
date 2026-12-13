@@ -26,12 +26,16 @@ export type Details = Pick<
 
 export type SummaryRow = { label: string; value: string };
 
+/** 一個場次選的課程；supplies 是那門課的自備物品，沒有就不給。 */
+export type SummaryCourse = { session: string; course: string; supplies?: string };
+
 type Named = { id: string; name: string };
 
 /** 列出報名資料需要的名稱。報名表的選項（RegistrationOptions）就有這些；確認信由資料庫給。 */
 export type SummaryOptions = {
   venues: (Named & {
-    sessions: { name: string; courses: Named[] }[];
+    /** 課程的 description 是自備物品（沒有就是空字串或不給）。 */
+    sessions: { name: string; courses: (Named & { description?: string })[] }[];
     lunchOptions: Named[];
   })[];
   stakes: (Named & { wards: Named[] })[];
@@ -42,13 +46,14 @@ export type SummaryOptions = {
  * 確認步驟、完成頁、查詢頁與確認信共用，列出的內容才會一致。
  * done（送出以後）時有報名編號就不列電話（編號另外顯示），沒填的 Email、LINE ID 不列。
  * 場地沒有午餐時不列那一列。
+ * 選了的課程有自備物品時，那個場次帶 supplies（要用紅字標出）。
  */
 export function summarizeRegistration(
   registration: Details,
   options: SummaryOptions,
   t: Messages,
   { done, registrationNumber }: { done: boolean; registrationNumber?: string | null },
-): { rows: SummaryRow[]; courses: { session: string; course: string }[]; extraRows: SummaryRow[] } {
+): { rows: SummaryRow[]; courses: SummaryCourse[]; extraRows: SummaryRow[] } {
   const stake = options.stakes.find((option) => option.id === registration.stakeId);
   const ward = stake?.wards.find((option) => option.id === registration.wardId);
   const venue = options.venues.find((option) => option.id === registration.venueId);
@@ -98,12 +103,11 @@ export function summarizeRegistration(
         : t.register.printedHandbookShortNo,
     },
   ];
-  const courses = (venue?.sessions ?? []).map((session) => ({
-    session: session.name,
-    course:
-      session.courses.find((course) => registration.courseIds.includes(course.id))?.name ??
-      t.register.noCourse,
-  }));
+  const courses = (venue?.sessions ?? []).map((session): SummaryCourse => {
+    const chosen = session.courses.find((course) => registration.courseIds.includes(course.id));
+    const supplies = chosen?.description?.trim();
+    return { session: session.name, course: chosen?.name ?? t.register.noCourse, ...(supplies ? { supplies } : {}) };
+  });
   return { rows, courses, extraRows };
 }
 

@@ -81,9 +81,8 @@ const zh = {
     full: "已額滿",
     noCourse: "不選課",
     speakerLabel: "講師",
-    descriptionLabel: "課程說明",
-    showDescription: "展開",
-    hideDescription: "收起",
+    // 課程的說明欄位當成自備物品，報名表、報名資料與確認信都用紅字標出。
+    suppliesLabel: "自備物品",
     pairedWith: (session: string, course: string) => `兩堂連續的課：選這堂會一起選${session}的「${course}」。`,
     sessionAllFull: "這個場次的課程都額滿了。可以選「不選課」，或回上一步改選其他場地。",
     lunchLabel: "午餐",
@@ -95,7 +94,7 @@ const zh = {
     choirLabel: "即席唱詩班",
     choirHint: "願意參加的話，請選您的聲部。",
     noChoir: "不參加",
-    choirParts: { soprano: "女高音", alto: "女低音" },
+    choirParts: { soprano: "女高音1", soprano2: "女高音2", alto: "女低音" },
     serviceNames: {
       setup: "前一天準備",
       translation: "中翻英翻譯",
@@ -106,13 +105,12 @@ const zh = {
     noServices: "無",
     serviceListSeparator: "、",
     printedHandbookLabel: "紙本手冊",
-    printedHandbookYes: "需要紙本手冊",
-    printedHandbookNo: "不需要紙本手冊",
+    printedHandbookYes: "需要紙本手冊（給真正需要的姐妹）",
+    printedHandbookNo: "不需要紙本手冊（無紙化愛地球）",
     printedHandbookShortYes: "需要",
     printedHandbookShortNo: "不需要",
-    portraitConsentHeading: "肖像權同意",
-    portraitConsentText:
-      "大會當天會拍攝照片與影片。我同意大會使用拍到我的影像，作為教會內部的大會紀錄，以及教會網站、社群媒體與往後大會的介紹。",
+    // 同意書的內文在 portrait-release.ts（中英文段落數不同，不放在這個對照檔）。
+    portraitConsentHeading: "肖像使用授權同意書",
     portraitConsentCheckbox: "我已閱讀並同意",
     reviewHeading: "請確認您的資料",
     reviewEditHint: "要修改哪裡，請按下面的按鈕回到那一步。改好後可以直接回到這一頁。",
@@ -265,6 +263,8 @@ const zh = {
       scanHint: "在電腦上看信的話，請用手機的 LINE 掃描 QR Code 加入。",
       qrAlt: (group: string) => `${group}的 QR Code`,
     },
+    // 選的課程要自備物品時，開頭摘要後面的紅字提醒；下面逐行列出「課名：物品」。
+    suppliesReminder: "提醒您：以下課程需要自備物品，大會當天請記得帶來：",
     lookupHint: "要查詢、修改或取消報名，請到大會網站的「查詢我的報名」，輸入姓名和電話（沒有電話的姐妹，請填報名編號）。",
     lookupLink: "查詢我的報名",
     // 純文字版的信裡，標籤和內容之間的符號。
@@ -363,9 +363,7 @@ const en = {
     full: "Full",
     noCourse: "No class",
     speakerLabel: "Speaker",
-    descriptionLabel: "Details",
-    showDescription: "Show",
-    hideDescription: "Hide",
+    suppliesLabel: "Please bring",
     pairedWith: (session: string, course: string) =>
       `Two-part class: choosing it also chooses "${course}" in ${session}.`,
     sessionAllFull:
@@ -380,7 +378,7 @@ const en = {
     choirLabel: "Impromptu choir",
     choirHint: "If you would like to sing, please choose your voice part.",
     noChoir: "Not singing",
-    choirParts: { soprano: "Soprano", alto: "Alto" },
+    choirParts: { soprano: "Soprano 1", soprano2: "Soprano 2", alto: "Alto" },
     serviceNames: {
       setup: "Setting up the day before",
       translation: "Chinese–English translation",
@@ -391,13 +389,11 @@ const en = {
     noServices: "None",
     serviceListSeparator: ", ",
     printedHandbookLabel: "Printed handbook",
-    printedHandbookYes: "I need a printed handbook",
-    printedHandbookNo: "I don't need a printed handbook",
+    printedHandbookYes: "I need a printed handbook (for sisters who truly need one)",
+    printedHandbookNo: "I don't need a printed handbook (go paperless, care for the earth)",
     printedHandbookShortYes: "Yes",
     printedHandbookShortNo: "No",
-    portraitConsentHeading: "Photo consent",
-    portraitConsentText:
-      "Photos and videos will be taken at the conference. I agree that the conference may use images of me for the Church's internal record of the conference, and to introduce this and future conferences on Church websites and social media.",
+    portraitConsentHeading: "Release to Use Image",
     portraitConsentCheckbox: "I have read this and agree",
     reviewHeading: "Please check your details",
     reviewEditHint:
@@ -563,6 +559,7 @@ const en = {
       scanHint: "If you are reading this on a computer, scan the QR code with LINE on your phone to join.",
       qrAlt: (group: string) => `QR code for ${group}`,
     },
+    suppliesReminder: "Reminder: please bring these items for your classes on the day:",
     lookupHint:
       "To look up, change or cancel your registration, go to \"Look up my registration\" on the conference website and enter your name and phone number (or your registration number if you have no phone).",
     lookupLink: "Look up my registration",

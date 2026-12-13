@@ -15,7 +15,7 @@ import { localized } from "./i18n/localized";
  */
 
 /** 即席唱詩班的聲部。與資料庫 registrations_choir_part_valid 用同一組代碼。 */
-export const CHOIR_PARTS = ["soprano", "alto"] as const;
+export const CHOIR_PARTS = ["soprano", "soprano2", "alto"] as const;
 export type ChoirPart = (typeof CHOIR_PARTS)[number];
 
 /**

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { afterLoading, LoadingOverlay } from "@/components/loading-overlay";
@@ -8,6 +8,7 @@ import { RegistrationDetails } from "@/components/registration-details";
 import { buttonVariants } from "@/components/ui/button";
 import type { Locale } from "@/lib/i18n/locale";
 import { messages, type Messages } from "@/lib/i18n/messages";
+import { PORTRAIT_RELEASES, type Release } from "@/lib/i18n/portrait-release";
 import {
   CHOIR_PARTS,
   REGISTRANT_ROLES,
@@ -114,7 +115,7 @@ const textInputClass =
 const choiceClass =
   "flex min-h-(--button-min-height) cursor-pointer items-center gap-3 rounded-lg border-2 border-input px-4 py-3 has-checked:border-primary has-checked:bg-muted has-checked:font-semibold";
 const radioClass = "size-6 shrink-0 accent-primary";
-/** 選項裡的小標籤（「講師」「課程說明」）：粗體、拉開字距、稍淡，和後面的內容分開；英文用大寫。字級仍是內文大小。 */
+/** 選項裡的小標籤（「講師」「自備物品」）：粗體、拉開字距、稍淡，和後面的內容分開；英文用大寫。字級仍是內文大小。 */
 const choiceTagClass = "font-bold uppercase tracking-widest text-foreground/75";
 
 /**
@@ -511,7 +512,28 @@ export function RegistrationForm({
           {!edit && (
             <fieldset data-field="portraitConsent" className="flex flex-col gap-3">
               <legend className="mb-2 text-heading font-bold">{t.register.portraitConsentHeading}</legend>
-              <p>{t.register.portraitConsentText}</p>
+              {/* 同意書很長：放在可以捲動的框裡，勾選框留在下面看得到的地方。 */}
+              <div
+                role="region"
+                aria-label={t.register.portraitConsentHeading}
+                tabIndex={0}
+                className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto rounded-lg border-2 border-input bg-background p-4 leading-relaxed"
+              >
+                <ReleaseText release={PORTRAIT_RELEASES[locale]} grantor={input.name.trim()} />
+                {PORTRAIT_RELEASES[locale].translation && (
+                  <>
+                    <p className="font-semibold">{PORTRAIT_RELEASES[locale].translation.note}</p>
+                    <details>
+                      <summary className="flex min-h-(--button-min-height) cursor-pointer items-center font-semibold underline underline-offset-4">
+                        {PORTRAIT_RELEASES[locale].translation.originalLabel}
+                      </summary>
+                      <div lang="en" className="mt-2 flex flex-col gap-4">
+                        <ReleaseText release={PORTRAIT_RELEASES.en} grantor={input.name.trim()} />
+                      </div>
+                    </details>
+                  </>
+                )}
+              </div>
               <FieldError field="portraitConsent" errors={errors} t={t} />
               <label className={choiceClass}>
                 <input
@@ -629,7 +651,7 @@ function Courses({
               aria={errorAria("courses", errors, "courses-hint")}
               speaker={course.speaker}
               note={pairNote(course, sessions, t)}
-              collapseDescription
+              descriptionIsSupplies
               t={t}
             />
           ))}
@@ -659,9 +681,9 @@ function pairNote(course: CourseOption, sessions: SessionOption[], t: Messages):
 
 /**
  * 一個可能額滿的單選選項（課程、午餐）：額滿時標示「已額滿」、不能選。speaker 是課程的講師，note 是額外的說明。
- * collapseDescription 時（課程）說明先收起來，按「課程說明 展開」才看得到，讓手機上的選項保持精簡。
- * 課名最大最粗；「講師」「課程說明」是小標籤，內容用一般字。選了以後只換外框和底色，字的粗細不變。
- * 說明放在 label 外面，按展開、收起不會順便選到這個選項。很長、不斷行的文字會自動換行，不會把框撐寬。
+ * descriptionIsSupplies 時（課程）說明就是自備物品：前面加「自備物品」小標籤，整段用紅字，免得她漏看。
+ * 課名最大最粗；「講師」「自備物品」是小標籤，內容用一般字。選了以後只換外框和底色，字的粗細不變。
+ * 很長、不斷行的文字會自動換行，不會把框撐寬。
  */
 function LimitedChoice({
   option,
@@ -672,7 +694,7 @@ function LimitedChoice({
   aria,
   speaker,
   note,
-  collapseDescription = false,
+  descriptionIsSupplies = false,
   t,
 }: {
   option: LimitedOption;
@@ -683,10 +705,9 @@ function LimitedChoice({
   aria: ReturnType<typeof errorAria>;
   speaker?: string;
   note?: string;
-  collapseDescription?: boolean;
+  descriptionIsSupplies?: boolean;
   t: Messages;
 }) {
-  const collapsed = collapseDescription && option.description;
   return (
     <div
       className={cn(
@@ -722,29 +743,46 @@ function LimitedChoice({
               <span className="font-medium">{speaker}</span>
             </span>
           )}
-          {option.description && !collapsed && <span>{option.description}</span>}
+          {option.description &&
+            (descriptionIsSupplies ? (
+              <span className="flex flex-wrap items-baseline gap-x-3 whitespace-pre-line text-destructive">
+                <span className={cn(choiceTagClass, "text-destructive")}>{t.register.suppliesLabel}</span>
+                <span className="font-medium">{option.description}</span>
+              </span>
+            ) : (
+              <span>{option.description}</span>
+            ))}
           {note && <span>{note}</span>}
         </span>
         {full && (
           <span className="shrink-0 rounded-md border-2 border-current px-2 font-bold tracking-wider">{t.register.full}</span>
         )}
       </label>
-      {collapsed && (
-        <details className="group px-4 pb-3 pl-13">
-          <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
-            <span className={choiceTagClass}>{t.register.descriptionLabel}</span>
-            <span className="flex items-center gap-1 font-medium underline underline-offset-4">
-              <span className="group-open:hidden">{t.register.showDescription}</span>
-              <span className="hidden group-open:inline">{t.register.hideDescription}</span>
-              <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
-            </span>
-          </summary>
-          <p className="whitespace-pre-line rounded-md border border-input bg-background px-4 py-3 leading-relaxed">
-            {option.description}
-          </p>
-        </details>
-      )}
     </div>
+  );
+}
+
+/** 肖像使用授權同意書的內文。開頭之後列出授權人（她填的姓名）。 */
+function ReleaseText({ release, grantor }: { release: Release; grantor: string }) {
+  return (
+    <>
+      <h3 className="text-lead font-bold">{release.title}</h3>
+      {release.intro.map((paragraph, index) => (
+        <p key={index}>{paragraph}</p>
+      ))}
+      <p className="font-semibold">
+        {release.grantorLabel}
+        {grantor}
+      </p>
+      {release.sections.map((section, index) => (
+        <section key={index} className="flex flex-col gap-2">
+          {section.heading && <h4 className="font-bold">{section.heading}</h4>}
+          {section.paragraphs.map((paragraph, paragraphIndex) => (
+            <p key={paragraphIndex}>{paragraph}</p>
+          ))}
+        </section>
+      ))}
+    </>
   );
 }
 

@@ -76,8 +76,8 @@ insert into public.highlights (conference_id, position, name_zh, name_en, summar
 select id, h.position, h.name_zh, h.name_en, h.summary_zh, h.summary_en, h.description_zh, h.description_en
 from public.conferences, (values
   (1, '即席唱詩班', 'Impromptu choir', '跟著影片練唱〈主是我的牧羊人〉', 'Practise "The Lord Is My Shepherd" with the video',
-    E'大會開幕式由現場姐妹組成即席唱詩班獻唱。\n\n## 練唱\n\n1. 先看[練唱影片](https://www.youtube.com/)\n2. 選好聲部：**女高音**或**女低音**\n3. 報名時勾選「即席唱詩班」',
-    E'Sisters at the conference form an impromptu choir for the opening session.\n\n## Practice\n\n1. Watch the [practice video](https://www.youtube.com/)\n2. Choose your part: **soprano** or **alto**\n3. Tick "Choir" when you register'),
+    E'大會開幕式由現場姐妹組成即席唱詩班獻唱。\n\n## 練唱\n\n1. 先看[練唱影片](https://www.youtube.com/)\n2. 選好聲部：**女高音1**、**女高音2**或**女低音**\n3. 報名時勾選「即席唱詩班」',
+    E'Sisters at the conference form an impromptu choir for the opening session.\n\n## Practice\n\n1. Watch the [practice video](https://www.youtube.com/)\n2. Choose your part: **soprano 1**, **soprano 2** or **alto**\n3. Tick "Choir" when you register'),
   (2, '領袖演講', 'Leader addresses', '', '', '', ''),
   (3, '靈性課程', 'Spiritual classes', '提昇內在靈魂的課程', 'Classes that lift the soul', '', ''),
   (4, '角落課程', 'Corner classes', '在靜謐、歡樂與手作中療癒心靈', '', '', ''),
