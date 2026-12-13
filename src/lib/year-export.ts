@@ -50,7 +50,7 @@ export type YearExportData = {
   }[];
 };
 
-export const CHOIR_LABELS: Record<ChoirPart, string> = { soprano: "女高音", alto: "女低音" };
+export const CHOIR_LABELS: Record<ChoirPart, string> = { soprano: "女高音1", soprano2: "女高音2", alto: "女低音" };
 
 // 欄位名稱與順序沿用舊系統的試算表（ADR 0008）。
 export const SERVICE_COLUMNS: [Service, string][] = [

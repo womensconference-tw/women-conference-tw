@@ -303,7 +303,7 @@ describe("後台統計", () => {
       ["素食", 1, null],
     ]);
     expect(venue(statistics, jinhuaId).noLunch).toBe(1);
-    expect(statistics.choir).toEqual({ soprano: 1, alto: 2 });
+    expect(statistics.choir).toEqual({ soprano: 1, soprano2: 0, alto: 2 });
     expect(statistics.services).toEqual({ setup: 2, translation: 1, reception: 2, cleanup: 0 });
     expect(statistics.printedHandbook).toBe(3);
   });
@@ -360,7 +360,7 @@ describe("後台統計", () => {
       ],
       ["測試台中支聯會", 1, [["測試大雅支會", 1]]],
     ]);
-    expect(statistics.choir).toEqual({ soprano: 1, alto: 1 });
+    expect(statistics.choir).toEqual({ soprano: 1, soprano2: 0, alto: 1 });
     expect(statistics.printedHandbook).toBe(2);
   });
 

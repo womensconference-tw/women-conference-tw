@@ -101,6 +101,8 @@ type Registration = {
   choirPart: ChoirPart | null;
   services: Service[];
   printedHandbook: boolean;
+  /** 同不同意肖像使用授權。 */
+  portraitConsented: boolean;
   createdAt: string;
   crossRegion: boolean;
   suspectedDuplicate: boolean;
@@ -193,7 +195,7 @@ async function loadExportData(
       let query = supabase
         .from("registrations")
         .select(
-          "id, name, phone, registration_number, email, line_id, locale, role, status, choir_part, services, printed_handbook, created_at, is_cross_region, is_suspected_duplicate, venue_id, lunch_option_id, stakes(id, name_zh, position, region), wards(id, name_zh, position), registration_courses(session_id, course_id)",
+          "id, name, phone, registration_number, email, line_id, locale, role, status, choir_part, services, printed_handbook, portrait_consented_at, created_at, is_cross_region, is_suspected_duplicate, venue_id, lunch_option_id, stakes(id, name_zh, position, region), wards(id, name_zh, position), registration_courses(session_id, course_id)",
         )
         .eq("conference_id", conferenceId);
       if (afterId) query = query.gt("id", afterId);
@@ -249,6 +251,7 @@ async function loadExportData(
       choirPart: row.choir_part,
       services: row.services,
       printedHandbook: row.printed_handbook,
+      portraitConsented: row.portrait_consented_at !== null,
       createdAt: row.created_at,
       crossRegion: row.is_cross_region,
       suspectedDuplicate: row.is_suspected_duplicate,
@@ -279,6 +282,8 @@ type RegistrationRow = {
   choir_part: ChoirPart | null;
   services: Service[];
   printed_handbook: boolean;
+  /** 不同意肖像使用授權時是 null。 */
+  portrait_consented_at: string | null;
   created_at: string;
   is_cross_region: boolean;
   is_suspected_duplicate: boolean;
@@ -401,6 +406,7 @@ function rosterRows(data: ExportData, full: boolean): string[][] {
       ...positions.map((index) => `${sessionLabel(index)}課程`),
       "午餐",
       "紙本手冊",
+      "肖像授權",
       "報名時間",
       ...(full
         ? ["Email", "LINE ID", "報名語言", "即席唱詩班", ...SERVICE_COLUMNS.map(([, label]) => label)]
@@ -426,6 +432,7 @@ function rosterRows(data: ExportData, full: boolean): string[][] {
         }),
         registration.lunch?.zh ?? "不需要",
         registration.printedHandbook ? "需要" : "不需要",
+        registration.portraitConsented ? "同意" : "不同意",
         TIME_FORMAT.format(new Date(registration.createdAt)),
         ...(full
           ? [

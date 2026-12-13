@@ -173,7 +173,7 @@ async function registered(overrides: Partial<StaffRegistrationInput> = {}, local
 /** 後台修改報名的內容：沿用 input 的聯絡資料與選擇，再蓋上 overrides。 */
 function changes(overrides: Partial<StaffRegistrationChanges> = {}): StaffRegistrationChanges {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { name, stakeId: _stake, wardId: _ward, portraitConsent, ...rest } = input();
+  const { name, stakeId: _stake, wardId: _ward, ...rest } = input();
   return { ...rest, ...overrides };
 }
 
@@ -367,7 +367,7 @@ describe("年度 Excel 的內容", () => {
         "事後復原志工",
         "是否要紙本手冊",
       ],
-      ["王小美", "測試金華教堂", "zh", "素食便當", "家譜（上）", "家譜（下）", "手作花圈", "不選課", "與會姐妹", "女高音", "是", "否", "是", "否", "需要"],
+      ["王小美", "測試金華教堂", "zh", "素食便當", "家譜（上）", "家譜（下）", "手作花圈", "不選課", "與會姐妹", "女高音1", "是", "否", "是", "否", "需要"],
       ["Mary Chen", "測試金華教堂", "en", "不需要", "詩歌欣賞", "不選課", "不選課", "不選課", "講師", "不參加", "否", "是", "否", "是", "不需要"],
       ["林小華", "測試大雅教堂", "zh", "不需要", "拼布", "不適用", "不適用", "不適用", "志工", "女低音", "否", "否", "否", "否", "不需要"],
     ]);

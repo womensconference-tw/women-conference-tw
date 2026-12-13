@@ -8,6 +8,7 @@ import { RegistrationDetails } from "@/components/registration-details";
 import { buttonVariants } from "@/components/ui/button";
 import type { Locale } from "@/lib/i18n/locale";
 import { messages, type Messages } from "@/lib/i18n/messages";
+import { PORTRAIT_RELEASES, type Release } from "@/lib/i18n/portrait-release";
 import {
   CHOIR_PARTS,
   REGISTRANT_ROLES,
@@ -89,7 +90,7 @@ const emptyInput: RegistrationInput = {
   choirPart: null,
   services: [],
   printedHandbook: null,
-  portraitConsent: false,
+  portraitConsent: null,
   role: "attendee",
 };
 
@@ -114,7 +115,7 @@ const textInputClass =
 const choiceClass =
   "flex min-h-(--button-min-height) cursor-pointer items-center gap-3 rounded-lg border-2 border-input px-4 py-3 has-checked:border-primary has-checked:bg-muted has-checked:font-semibold";
 const radioClass = "size-6 shrink-0 accent-primary";
-/** 選項裡的小標籤（「講師」「課程說明」）：粗體、拉開字距、稍淡，和後面的內容分開；英文用大寫。字級仍是內文大小。 */
+/** 選項裡的小標籤（「講師」「自備物品」）：粗體、拉開字距、稍淡，和後面的內容分開；英文用大寫。字級仍是內文大小。 */
 const choiceTagClass = "font-bold uppercase tracking-widest text-foreground/75";
 
 /**
@@ -507,24 +508,62 @@ export function RegistrationForm({
               ))}
             </div>
           </section>
-          {/* 修改時肖像權已經同意過，不再問。 */}
-          {!edit && (
-            <fieldset data-field="portraitConsent" className="flex flex-col gap-3">
-              <legend className="mb-2 text-heading font-bold">{t.register.portraitConsentHeading}</legend>
-              <p>{t.register.portraitConsentText}</p>
-              <FieldError field="portraitConsent" errors={errors} t={t} />
-              <label className={choiceClass}>
+          {/* 修改時也在這裡，選好她原本的選擇，可以改。 */}
+          <div className="rounded-lg border-2 border-input p-4 sm:p-6">
+          <fieldset data-field="portraitConsent" className="flex flex-col gap-3">
+            <legend className="mb-2 text-heading font-bold">{t.register.portraitConsentHeading}</legend>
+            <p>{t.register.portraitConsentSummary}</p>
+            {/* 完整同意書很長：先收起來，按連結才展開，展開後放在可以捲動的框裡。 */}
+            <details className="group">
+              <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-1 font-medium text-primary underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+                {t.register.portraitConsentReadFull}
+                <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div
+                role="region"
+                aria-label={t.register.portraitConsentReadFull}
+                tabIndex={0}
+                className="mt-2 flex max-h-[60vh] flex-col gap-4 overflow-y-auto rounded-lg border-2 border-input bg-background p-4 leading-relaxed"
+              >
+                <ReleaseText release={PORTRAIT_RELEASES[locale]} grantor={input.name.trim()} />
+                {PORTRAIT_RELEASES[locale].translation && (
+                  <>
+                    <p className="font-semibold">{PORTRAIT_RELEASES[locale].translation.note}</p>
+                    <details>
+                      <summary className="flex min-h-(--button-min-height) cursor-pointer items-center font-semibold underline underline-offset-4">
+                        {PORTRAIT_RELEASES[locale].translation.originalLabel}
+                      </summary>
+                      <div lang="en" className="mt-2 flex flex-col gap-4">
+                        <ReleaseText release={PORTRAIT_RELEASES.en} grantor={input.name.trim()} />
+                      </div>
+                    </details>
+                  </>
+                )}
+              </div>
+            </details>
+            <hr className="my-2 border-input" />
+            <FieldError field="portraitConsent" errors={errors} t={t} />
+            {[
+              [true, t.register.portraitConsentAgree],
+              [false, t.register.portraitConsentDecline],
+            ].map(([value, label]) => (
+              <label key={String(value)} className={choiceClass}>
                 <input
-                  type="checkbox"
+                  type="radio"
+                  name="portraitConsent"
                   className={radioClass}
-                  checked={input.portraitConsent}
-                  onChange={(event) => update({ portraitConsent: event.target.checked })}
-                  {...errorAria("portraitConsent", errors)}
+                  checked={input.portraitConsent === value}
+                  onChange={() => update({ portraitConsent: value as boolean })}
+                  {...errorAria("portraitConsent", errors, "portrait-consent-hint")}
                 />
-                {t.register.portraitConsentCheckbox}
+                {label}
               </label>
-            </fieldset>
-          )}
+            ))}
+            <p id="portrait-consent-hint" className="text-foreground/75">
+              {t.register.portraitConsentOptionalHint}
+            </p>
+          </fieldset>
+          </div>
           <div data-field="form" tabIndex={-1}>
             <FieldError field="form" errors={errors} t={t} />
           </div>
@@ -629,7 +668,7 @@ function Courses({
               aria={errorAria("courses", errors, "courses-hint")}
               speaker={course.speaker}
               note={pairNote(course, sessions, t)}
-              collapseDescription
+              descriptionIsSupplies
               t={t}
             />
           ))}
@@ -659,9 +698,10 @@ function pairNote(course: CourseOption, sessions: SessionOption[], t: Messages):
 
 /**
  * 一個可能額滿的單選選項（課程、午餐）：額滿時標示「已額滿」、不能選。speaker 是課程的講師，note 是額外的說明。
- * collapseDescription 時（課程）說明先收起來，按「課程說明 展開」才看得到，讓手機上的選項保持精簡。
- * 課名最大最粗；「講師」「課程說明」是小標籤，內容用一般字。選了以後只換外框和底色，字的粗細不變。
- * 說明放在 label 外面，按展開、收起不會順便選到這個選項。很長、不斷行的文字會自動換行，不會把框撐寬。
+ * descriptionIsSupplies 時（課程）說明就是自備物品：先收起來，按「自備物品 展開」才看得到，
+ * 清單很長的年度也不會把報名表拉得很長。「自備物品」標籤與內容都用紅字，免得她漏看。
+ * 課名最大最粗；「講師」「自備物品」是小標籤，內容用一般字。選了以後只換外框和底色，字的粗細不變。
+ * 自備物品放在 label 外面，按展開、收起不會順便選到這個選項。很長、不斷行的文字會自動換行，不會把框撐寬。
  */
 function LimitedChoice({
   option,
@@ -672,7 +712,7 @@ function LimitedChoice({
   aria,
   speaker,
   note,
-  collapseDescription = false,
+  descriptionIsSupplies = false,
   t,
 }: {
   option: LimitedOption;
@@ -683,10 +723,10 @@ function LimitedChoice({
   aria: ReturnType<typeof errorAria>;
   speaker?: string;
   note?: string;
-  collapseDescription?: boolean;
+  descriptionIsSupplies?: boolean;
   t: Messages;
 }) {
-  const collapsed = collapseDescription && option.description;
+  const collapsed = descriptionIsSupplies && option.description;
   return (
     <div
       className={cn(
@@ -732,19 +772,43 @@ function LimitedChoice({
       {collapsed && (
         <details className="group px-4 pb-3 pl-13">
           <summary className="flex min-h-(--button-min-height) w-fit cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
-            <span className={choiceTagClass}>{t.register.descriptionLabel}</span>
+            <span className={cn(choiceTagClass, "text-destructive")}>{t.register.suppliesLabel}</span>
             <span className="flex items-center gap-1 font-medium underline underline-offset-4">
-              <span className="group-open:hidden">{t.register.showDescription}</span>
-              <span className="hidden group-open:inline">{t.register.hideDescription}</span>
+              <span className="group-open:hidden">{t.register.showSupplies}</span>
+              <span className="hidden group-open:inline">{t.register.hideSupplies}</span>
               <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
             </span>
           </summary>
-          <p className="whitespace-pre-line rounded-md border border-input bg-background px-4 py-3 leading-relaxed">
+          <p className="whitespace-pre-line rounded-md border border-input bg-background px-4 py-3 font-medium leading-relaxed text-destructive">
             {option.description}
           </p>
         </details>
       )}
     </div>
+  );
+}
+
+/** 肖像使用授權同意書的內文。開頭之後列出授權人（她填的姓名）。 */
+function ReleaseText({ release, grantor }: { release: Release; grantor: string }) {
+  return (
+    <>
+      <h3 className="text-lead font-bold">{release.title}</h3>
+      {release.intro.map((paragraph, index) => (
+        <p key={index}>{paragraph}</p>
+      ))}
+      <p className="font-semibold">
+        {release.grantorLabel}
+        {grantor}
+      </p>
+      {release.sections.map((section, index) => (
+        <section key={index} className="flex flex-col gap-2">
+          {section.heading && <h4 className="font-bold">{section.heading}</h4>}
+          {section.paragraphs.map((paragraph, paragraphIndex) => (
+            <p key={paragraphIndex}>{paragraph}</p>
+          ))}
+        </section>
+      ))}
+    </>
   );
 }
 
@@ -1284,7 +1348,7 @@ function initialEditState(registration: FoundRegistration, options: Registration
     ...extraInputOf(choices.extras),
     choirPart: registration.choirPart,
     services: registration.services,
-    portraitConsent: true,
+    portraitConsent: registration.portraitConsent,
     role: registration.role,
   };
   return { input, choices };

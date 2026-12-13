@@ -281,6 +281,7 @@ describe("寄確認信", () => {
         choirPart: null,
         services: [],
         printedHandbook: true,
+        portraitConsent: true,
         role: "attendee",
       },
       submissionKey: key,
@@ -696,6 +697,86 @@ describe("確認信的 LINE 群組", () => {
       "If you signed up for the impromptu choir, please use this link to join the LINE group",
     );
     expect(sent[0].text).not.toContain(VOLUNTEER_HINT);
+  });
+});
+
+describe("確認信的自備物品提醒", () => {
+  const REMINDER = "提醒您：以下課程需要自備物品，大會當天請記得帶來：";
+
+  beforeEach(async () => {
+    must(
+      await admin
+        .from("courses")
+        .update({ description_zh: "剪刀1把、小瓷碗1個", description_en: "A pair of scissors and a small bowl" })
+        .eq("id", otherCourseId),
+    );
+  });
+
+  it("選了要自備物品的課，開頭摘要後面用紅字提醒，資料表的課名下面也標出", async () => {
+    const registration = await registered({ courseIds: [otherCourseId] });
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    const [message] = sent;
+    expect(message.text).toContain(`${REMINDER}\n• 插花：剪刀1把、小瓷碗1個`);
+    expect(message.text).toContain("第一場 10:00：插花\n  自備物品：剪刀1把、小瓷碗1個");
+    // 提醒在 LINE 群組與報名資料之前。
+    expect(message.text.indexOf(REMINDER)).toBeLessThan(message.text.indexOf("以下是您完整的報名資料"));
+    expect(message.html).toContain(`<p style="color:#c00;font-weight:bold">${REMINDER}<br>`);
+    expect(message.html).toContain('<span style="color:#c00;font-weight:bold">自備物品：剪刀1把、小瓷碗1個</span>');
+  });
+
+  it("選的課不用自備物品時，沒有提醒", async () => {
+    const registration = await registered({ courseIds: [courseId] });
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    expect(sent[0].text).not.toContain("自備物品");
+    expect(sent[0].html).not.toContain("自備物品");
+  });
+
+  it("英文信用英文的自備物品", async () => {
+    const registration = await registered({ courseIds: [otherCourseId] }, "en");
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    expect(sent[0].text).toContain(
+      "Reminder: please bring these items for your classes on the day:\n• Flower arranging: A pair of scissors and a small bowl",
+    );
+    expect(sent[0].text).toContain("Please bring: A pair of scissors and a small bowl");
+  });
+
+  it.each(["zh", "en"] as const)("取消信（%s）只列課名，完全不提自備物品", async (locale) => {
+    const registration = await registered({ courseIds: [otherCourseId] }, locale);
+    must(
+      await admin
+        .from("registrations")
+        .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+        .eq("id", registration.id),
+    );
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "cancelled", send);
+
+    const [message] = sent;
+    expect(message.text).toContain(locale === "zh" ? "第一場 10:00：插花" : "Session 1, 10:00: Flower arranging");
+    for (const body of [message.text, message.html]) {
+      for (const word of ["自備物品", "Please bring", "Reminder", "剪刀", "scissors"]) {
+        expect(body, word).not.toContain(word);
+      }
+    }
+  });
+
+  it("女高音2 也收到唱詩班的聲部", async () => {
+    const registration = await registered({ choirPart: "soprano2" });
+    const { sent, send } = fakeSender();
+
+    await sendConfirmationEmail(serverClient(), registration.id, "registered", send);
+
+    expect(sent[0].text).toContain("即席唱詩班（女高音2）");
   });
 });
 

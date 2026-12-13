@@ -216,6 +216,7 @@ describe("送出報名", () => {
             choirPart: null,
         services: [],
         printedHandbook: false,
+        portraitConsent: true,
         role: "attendee",
       },
     });
@@ -252,10 +253,26 @@ describe("送出報名", () => {
     expect(isRegistrationNumber(result.registration.registrationNumber!)).toBe(true);
   });
 
-  it("沒有同意肖像權不能送出", async () => {
-    const result = await submit(validInput({ portraitConsent: false }));
+  it("沒有選同不同意肖像使用授權不能送出", async () => {
+    const result = await submit(validInput({ portraitConsent: null }));
 
     expect(result).toEqual({ ok: false, errors: { portraitConsent: "portraitConsentRequired" } });
+  });
+
+  it("不同意肖像使用授權也能報名，同意時間存成空值；同意的存下時間", async () => {
+    const declined = await submit(validInput({ portraitConsent: false }));
+    const agreed = await submit(validInput({ name: "王大美", phone: "0922333444", portraitConsent: true }));
+    if (!declined.ok || !agreed.ok) throw new Error(JSON.stringify({ declined, agreed }));
+
+    const rows = must(
+      await admin
+        .from("registrations")
+        .select("id, portrait_consented_at")
+        .in("id", [declined.registration.id, agreed.registration.id]),
+    );
+    const consentedAt = new Map(rows.map((row) => [row.id, row.portrait_consented_at]));
+    expect(consentedAt.get(declined.registration.id)).toBeNull();
+    expect(consentedAt.get(agreed.registration.id)).not.toBeNull();
   });
 
   it.each([
@@ -1500,10 +1517,16 @@ describe("直接呼叫資料庫的送出函式", () => {
       .single<{ name: string; email: string | null; line_id: string | null }>();
   }
 
-  it.each([false, null])("肖像權同意是 %s 時被拒絕", async (consent) => {
-    const { error } = await callDirectly({ p_portrait_consent: consent });
+  it("沒選同不同意肖像使用授權（null）時被拒絕", async () => {
+    const { error } = await callDirectly({ p_portrait_consent: null });
 
     expect(error?.message).toBe("portrait_consent_required");
+  });
+
+  it("不同意肖像使用授權（false）也能報名", async () => {
+    const { error } = await callDirectly({ p_portrait_consent: false });
+
+    expect(error).toBeNull();
   });
 
   it("姓名只有看不見的空白時被拒絕", async () => {
@@ -1686,7 +1709,7 @@ describe("代報", () => {
         choirPart: null,
       services: [],
       printedHandbook: null,
-      portraitConsent: false,
+      portraitConsent: null,
       role: "attendee",
     });
   });
@@ -2036,6 +2059,67 @@ describe("修改報名", () => {
     );
     return { ...row, courseIds: courses.map((course) => course.course_id).toSorted() };
   }
+
+  async function consentedAt(id: string) {
+    return must(await admin.from("registrations").select("portrait_consented_at").eq("id", id).single())
+      .portrait_consented_at as string | null;
+  }
+
+  it("可以改同不同意肖像使用授權；改回同意時記下新的同意時間，查詢時看到目前的選擇", async () => {
+    const before = await registered({ portraitConsent: true });
+    const firstAgreed = await consentedAt(before.id);
+    expect(firstAgreed).not.toBeNull();
+
+    const declined = await update(before.id, { portraitConsent: false });
+    expect(declined.ok && declined.registration.portraitConsent).toBe(false);
+    expect(await consentedAt(before.id)).toBeNull();
+    let found = await lookupRegistration(serverClient(), credentials, "zh");
+    expect(found.ok && found.registrations[0].portraitConsent).toBe(false);
+
+    const agreed = await update(before.id, { portraitConsent: true });
+    expect(agreed.ok && agreed.registration.portraitConsent).toBe(true);
+    const againAgreed = await consentedAt(before.id);
+    expect(againAgreed).not.toBeNull();
+    expect(new Date(againAgreed!).getTime()).toBeGreaterThan(new Date(firstAgreed!).getTime());
+    found = await lookupRegistration(serverClient(), credentials, "zh");
+    expect(found.ok && found.registrations[0].portraitConsent).toBe(true);
+  });
+
+  it("原本就同意、修改時仍同意，保留原本的同意時間", async () => {
+    const before = await registered({ portraitConsent: true });
+    const agreedAt = await consentedAt(before.id);
+
+    expect((await update(before.id, { email: "mei@example.com", portraitConsent: true })).ok).toBe(true);
+
+    expect(await consentedAt(before.id)).toBe(agreedAt);
+  });
+
+  it("還沒更新的舊版頁面送來的修改沒有肖像使用授權，保留原本的", async () => {
+    const before = await registered({ portraitConsent: false });
+
+    expect((await update(before.id, { email: "mei@example.com", portraitConsent: null })).ok).toBe(true);
+    expect(await consentedAt(before.id)).toBeNull();
+
+    // 直接呼叫資料庫、完全不帶這個參數（舊版網站）也一樣。
+    const { data, error } = await serverClient().rpc("update_registration", {
+      p_registration_id: before.id,
+      p_lookup_name: credentials.name,
+      p_lookup_phone: credentials.phoneOrNumber,
+      p_lookup_registration_number: null,
+      p_phone: "0912345678",
+      p_email: "old@example.com",
+      p_line_id: null,
+      p_venue_id: before.venueId,
+      p_course_ids: before.courseIds,
+      p_lunch_option_id: before.lunchOptionId,
+      p_choir_part: null,
+      p_services: [],
+      p_printed_handbook: true,
+    });
+    expect(error).toBeNull();
+    expect((data as { email: string }).email).toBe("old@example.com");
+    expect(await consentedAt(before.id)).toBeNull();
+  });
 
   it("可以把身分類別從與會姐妹改成志工，查詢時看到志工", async () => {
     const before = await registered();

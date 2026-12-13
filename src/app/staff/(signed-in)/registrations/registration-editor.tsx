@@ -39,7 +39,7 @@ const ERRORS: Record<StaffRegistrationError, string> = {
   phoneRequired: "請填寫電話，或勾選「沒有電話」。",
   venueUnavailable: "這個場地已經不能選了（可能不是目前年度），請重新選擇。",
   courseRequired: "課程不在所選的場地，或同一場次選了兩門，請重新選擇。",
-  portraitConsentRequired: "報名者要同意肖像權才能報名。",
+  portraitConsentRequired: "請選擇報名者是否同意肖像使用授權。",
   notFound: "找不到這筆報名，可能不是目前年度的報名。",
   cancelled: "這筆報名已經取消，不能修改。",
   unknown: "系統暫時出了問題，沒有存下。請稍後再試一次。",
@@ -62,7 +62,7 @@ const emptyInput: StaffRegistrationInput = {
   choirPart: null,
   services: [],
   printedHandbook: null,
-  portraitConsent: false,
+  portraitConsent: null,
   role: "attendee",
 };
 
@@ -83,7 +83,7 @@ function inputOf(registration: RegistrationForEdit): StaffRegistrationInput {
     choirPart: registration.choirPart,
     services: registration.services,
     printedHandbook: registration.printedHandbook,
-    portraitConsent: true,
+    portraitConsent: registration.portraitConsent,
     role: registration.role,
   };
 }
@@ -444,18 +444,26 @@ export function RegistrationEditor({
         </fieldset>
       </Section>
 
-      {!registration && (
-        <label className="flex items-center gap-2 font-semibold">
-          <input
-            type="checkbox"
-            checked={input.portraitConsent}
-            onChange={(event) => update({ portraitConsent: event.target.checked })}
-            aria-invalid={errors.portraitConsent ? true : undefined}
-            className="size-5"
-          />
-          報名者已同意肖像權<span className="text-destructive">＊</span>
-        </label>
-      )}
+      <fieldset className="flex flex-col gap-2" aria-invalid={errors.portraitConsent ? true : undefined}>
+        <legend className="mb-1 font-semibold">
+          肖像使用授權<span className="text-destructive">＊</span>
+        </legend>
+        {[
+          [true, "同意"],
+          [false, "不同意（不影響參加大會）"],
+        ].map(([value, text]) => (
+          <label key={String(value)} className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="portraitConsent"
+              checked={input.portraitConsent === value}
+              onChange={() => update({ portraitConsent: value as boolean })}
+              className="size-5"
+            />
+            {text}
+          </label>
+        ))}
+      </fieldset>
 
       <button
         disabled={pending}
