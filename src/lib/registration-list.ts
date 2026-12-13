@@ -35,6 +35,8 @@ export type RegistrationListItem = {
   wardName: string;
   status: RegistrationStatus;
   role: RegistrantRole;
+  /** 同不同意肖像使用授權。 */
+  portraitConsent: boolean;
   createdAt: string;
   /** 所選場地的區與支聯會的區不同（#24）。 */
   crossRegion: boolean;
@@ -67,7 +69,7 @@ export async function listRegistrations(
   let request = supabase
     .from("registrations")
     .select(
-      "id, name, phone, registration_number, status, role, created_at, is_cross_region, is_suspected_duplicate, venues(name_zh), stakes(name_zh), wards(name_zh), conferences!inner(year, is_current)",
+      "id, name, phone, registration_number, status, role, portrait_consented_at, created_at, is_cross_region, is_suspected_duplicate, venues(name_zh), stakes(name_zh), wards(name_zh), conferences!inner(year, is_current)",
       { count: "exact" },
     );
   request = year === undefined ? request.eq("conferences.is_current", true) : request.eq("conferences.year", year);
@@ -105,6 +107,7 @@ export async function listRegistrations(
       wardName: row.wards?.name_zh ?? "",
       status: row.status,
       role: row.role,
+      portraitConsent: row.portrait_consented_at !== null,
       createdAt: row.created_at,
       crossRegion: row.is_cross_region,
       suspectedDuplicate: row.is_suspected_duplicate,
@@ -120,6 +123,7 @@ type RegistrationRow = {
   registration_number: string | null;
   status: RegistrationStatus;
   role: RegistrantRole;
+  portrait_consented_at: string | null;
   created_at: string;
   is_cross_region: boolean;
   is_suspected_duplicate: boolean;

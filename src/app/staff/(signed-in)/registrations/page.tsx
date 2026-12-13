@@ -135,6 +135,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
                 <th className="p-2">支聯會／支會</th>
                 <th className="p-2">場地</th>
                 <th className="p-2">身分類別</th>
+                <th className="p-2">肖像授權</th>
                 <th className="p-2">狀態</th>
                 <th className="p-2">報名時間</th>
                 {canView && <th className="p-2"><span className="sr-only">修改／查看</span></th>}
@@ -156,6 +157,10 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
                     {item.crossRegion && <Tag>跨區</Tag>}
                   </td>
                   <td className="p-2 whitespace-nowrap">{REGISTRANT_ROLE_LABELS[item.role]}</td>
+                  {/* 不同意的加粗，拍照的工作人員一眼看得出來。 */}
+                  <td className={cn("p-2 whitespace-nowrap", !item.portraitConsent && "font-semibold")}>
+                    {item.portraitConsent ? "同意" : "不同意"}
+                  </td>
                   <td className="p-2 whitespace-nowrap">{REGISTRATION_STATUS_LABELS[item.status]}</td>
                   <td className="p-2 whitespace-nowrap">{formatTime(item.createdAt)}</td>
                   {canView && (

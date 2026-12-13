@@ -321,6 +321,20 @@ describe("後台報名名單的內容與搜尋", () => {
     });
   });
 
+  it("名單看得到同不同意肖像使用授權，課務組、報報組也看得到", async () => {
+    await seed({ name: "王小美", venue: "jinhua", stake: "taipei" });
+    const declined = await seed({ name: "陳大明", venue: "jinhua", stake: "taipei" });
+    must(await admin.from("registrations").update({ portrait_consented_at: null }).eq("id", declined));
+
+    for (const email of ["head@example.com", "course@example.com", "report@example.com"]) {
+      const { items } = await listRegistrations(await signedInClient(email), "");
+      expect(
+        Object.fromEntries(items.map((item) => [item.name, item.portraitConsent])),
+        email,
+      ).toEqual({ 王小美: true, 陳大明: false });
+    }
+  });
+
   it("支會停用後，課務組、報報組仍看得到舊報名的支聯會與支會名稱", async () => {
     await seed({ name: "王小美", venue: "jinhua", stake: "taipei" });
     must(await admin.from("stakes").update({ is_active: false }).eq("id", taipeiStakeId));
