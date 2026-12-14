@@ -554,7 +554,7 @@ describe("肖像使用授權", () => {
     await user.click(button("下一步"));
   }
 
-  it("說明與完整同意書（先收起來，授權人帶入她的姓名）；沒選同不同意就不送出", async () => {
+  it("說明與完整同意書（先收起來，讓與人帶入她的姓名）；沒選同不同意就不送出", async () => {
     const user = userEvent.setup();
     render(<RegistrationForm locale="zh" options={options} />);
     await fillToReview(user);
@@ -565,7 +565,7 @@ describe("肖像使用授權", () => {
     expect(full.open).toBe(false);
     await user.click(screen.getByText("閱讀完整肖像使用授權同意書"));
     expect(full.open).toBe(true);
-    expect(within(full).getAllByText("授權人：王小美")).toHaveLength(1);
+    expect(within(full).getAllByText("讓與人：王小美")).toHaveLength(1);
     expect(within(full).getByText("*中文僅供參考，僅英文內容具備法律約束力。")).toBeTruthy();
 
     await user.click(button("確認送出報名"));
