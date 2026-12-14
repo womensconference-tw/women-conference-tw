@@ -11,7 +11,7 @@ export type Release = {
   translation?: { note: string; originalLabel: string };
   title: string;
   intro: string[];
-  /** 開頭之後、授權人名字那一行的標籤（含冒號），例如「授權人：」。 */
+  /** 開頭之後、讓與人名字那一行的標籤（含冒號），例如「讓與人：」。 */
   grantorLabel: string;
   sections: { heading?: string; paragraphs: string[] }[];
 };

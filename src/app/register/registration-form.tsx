@@ -788,7 +788,7 @@ function LimitedChoice({
   );
 }
 
-/** 肖像使用授權同意書的內文。開頭之後列出授權人（她填的姓名）。 */
+/** 肖像使用授權同意書的內文。開頭之後列出讓與人（她填的姓名）。 */
 function ReleaseText({ release, grantor }: { release: Release; grantor: string }) {
   return (
     <>
