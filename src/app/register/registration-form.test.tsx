@@ -569,9 +569,16 @@ describe("肖像使用授權", () => {
     expect(within(full).getByText("*中文僅供參考，僅英文內容具備法律約束力。")).toBeTruthy();
     // 中文標題與開頭跟條款一樣稱「轉讓書」（#152）。
     expect(within(full).getByText("肖像使用轉讓書")).toBeTruthy();
-    expect(within(full).getByText(/^本肖像使用轉讓書（以下簡稱「本轉讓書」）/)).toBeTruthy();
+    expect(
+      within(full).getByText(
+        "本肖像使用轉讓書（以下簡稱「本轉讓書」）係由 Intellectual Reserve, Inc.（以下簡稱「IRI」）與下列讓與人雙方所訂立之協議及轉讓文件：",
+      ),
+    ).toBeTruthy();
     // 英文原文是新版的 1～4 條，沒有舊版第 5 條「個人資料傳輸至美國」（#152）。
+    // 新版第 1 條「(collectively “IRI”)」後面沒有逗號，第 4 條「relates to this Release」後面有逗號。
+    expect(within(full).getByText(/^1\. Grantor .*\(collectively “IRI”\) the full right/)).toBeTruthy();
     expect(within(full).getByText(/^4\. Grantor hereby acknowledges/)).toBeTruthy();
+    expect(within(full).getByText(/relates to this Release, the parties agree/)).toBeTruthy();
     expect(within(full).queryByText(/^5\. Grantor/)).toBeNull();
     expect(within(full).queryByText(/transfer to the United States/)).toBeNull();
 
