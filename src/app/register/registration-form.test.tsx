@@ -567,6 +567,13 @@ describe("肖像使用授權", () => {
     expect(full.open).toBe(true);
     expect(within(full).getAllByText("讓與人：王小美")).toHaveLength(1);
     expect(within(full).getByText("*中文僅供參考，僅英文內容具備法律約束力。")).toBeTruthy();
+    // 中文標題與開頭跟條款一樣稱「轉讓書」（#152）。
+    expect(within(full).getByText("肖像使用轉讓書")).toBeTruthy();
+    expect(within(full).getByText(/^本肖像使用轉讓書（以下簡稱「本轉讓書」）/)).toBeTruthy();
+    // 英文原文是新版的 1～4 條，沒有舊版第 5 條「個人資料傳輸至美國」（#152）。
+    expect(within(full).getByText(/^4\. Grantor hereby acknowledges/)).toBeTruthy();
+    expect(within(full).queryByText(/^5\. Grantor/)).toBeNull();
+    expect(within(full).queryByText(/transfer to the United States/)).toBeNull();
 
     await user.click(button("確認送出報名"));
     expect(register).not.toHaveBeenCalled();

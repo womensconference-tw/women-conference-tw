@@ -32,7 +32,7 @@ const RELEASE_EN: Release = {
     },
     {
       paragraphs: [
-        "1. Grantor hereby irreversibly grants to IRI, its related entities, and their respective employees, agents, and representatives (collectively “IRI”), the full right to create and obtain, in the past, now, and in the future, images, photographs, video, audio, interviews, stories, personal histories, and any other recordings, documents, or materials Grantor may make available to IRI (in whole or in part, in any and all languages, and with or without credit to Grantor), in any now known or future media, of Grantor’s name, image, voice, likeness, personal information, or other items (collectively “Grantor’s Image”). Grantor further authorizes IRI to copyright, adapt, edit, summarize, reproduce, perform, display, distribute, publish, license, sell, broadcast, post or stream over the Internet, create derivative works from, and otherwise use any and all parts of Grantor’s Image, forever and throughout the world, in any and all manners, and in any and all forms of media that IRI believes suitable.",
+        "1. Grantor hereby irreversibly grants to IRI, its related entities, and their respective employees, agents, and representatives (collectively “IRI”) the full right to create and obtain, in the past, now, and in the future, images, photographs, video, audio, interviews, stories, personal histories, and any other recordings, documents, or materials Grantor may make available to IRI (in whole or in part, in any and all languages, and with or without credit to Grantor), in any now known or future media, of Grantor’s name, image, voice, likeness, personal information, or other items (collectively “Grantor’s Image”). Grantor further authorizes IRI to copyright, adapt, edit, summarize, reproduce, perform, display, distribute, publish, license, sell, broadcast, post or stream over the Internet, create derivative works from, and otherwise use any and all parts of Grantor’s Image, forever and throughout the world, in any and all manners, and in any and all forms of media that IRI believes suitable.",
       ],
     },
     {
@@ -47,23 +47,18 @@ const RELEASE_EN: Release = {
     },
     {
       paragraphs: [
-        "4. Grantor hereby acknowledges and agrees that in the event of any breach or alleged breach by IRI of any of its obligations to Grantor, Grantor shall be limited to Grantor’s remedies at law for damages and shall not be entitled to terminate or rescind this Release. This Release shall be binding upon and inure to the benefit of the parties, their successors, heirs, assigns, and legal representatives and shall be governed by and construed in accordance with the laws of the State of Utah, excluding conflict-of-law principles. If any dispute arises out of or relates to this Release the parties agree to the jurisdiction of the courts in the State of Utah for purposes of any action instituted pursuant to this Release.",
-      ],
-    },
-    {
-      paragraphs: [
-        "5. Grantor authorizes IRI to maintain and transfer to the United States records containing Grantor’s personal information as part of Grantor’s Image. Such records may include but is not limited to likeness, name, age, address, e-mail address, and other contact details. IRI uses this information to help administer the use of Grantor’s Image and to allow IRI to identify and contact Grantor as needed and for no other purpose.",
+        "4. Grantor hereby acknowledges and agrees that in the event of any breach or alleged breach by IRI of any of its obligations to Grantor, Grantor shall be limited to Grantor’s remedies at law for damages and shall not be entitled to terminate or rescind this Release. This Release shall be binding upon and inure to the benefit of the parties, their successors, heirs, assigns, and legal representatives and shall be governed by and construed in accordance with the laws of the State of Utah, excluding conflict-of-law principles. If any dispute arises out of or relates to this Release, the parties agree to the jurisdiction of the courts in the State of Utah for purposes of any action instituted pursuant to this Release.",
       ],
     },
   ],
 };
 
-/** 肖像使用授權同意書的中文：僅供參考。 */
+/** 肖像使用轉讓書的中文：僅供參考。 */
 const RELEASE_ZH: Release = {
   translation: { note: "*中文僅供參考，僅英文內容具備法律約束力。", originalLabel: "英文原文（具法律約束力）" },
-  title: "肖像使用授權同意書",
+  title: "肖像使用轉讓書",
   intro: [
-    "本肖像使用授權同意書（以下簡稱「本同意書」）係由 Intellectual Reserve, Inc.（以下簡稱「IRI」）與下列讓與人雙方所訂立之協議及授權文件：",
+    "本肖像使用轉讓書（以下簡稱「本轉讓書」）係由 Intellectual Reserve, Inc.（以下簡稱「IRI」）與下列讓與人雙方所訂立之協議及轉讓文件：",
   ],
   grantorLabel: "讓與人：",
   sections: [
