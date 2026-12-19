@@ -606,7 +606,11 @@ describe("確認信的 LINE 群組", () => {
       expect(body).not.toContain(CHOIR_URL);
       expect(body).not.toContain(OTHER_VOLUNTEER_URL);
     }
-    expect(message.html).toContain(`<a href="${VOLUNTEER_URL}">`);
+    // 群組名稱開頭是年度，連結用紅字。
+    expect(message.text).toContain(`2099台北金華教堂志工群組\n${VOLUNTEER_URL}`);
+    expect(message.html).toContain(
+      `<a href="${VOLUNTEER_URL}" style="color:#c00;font-weight:bold">2099台北金華教堂志工群組</a>`,
+    );
     expect(message.html).toContain('src="cid:line-volunteer"');
     expect(message.attachments).toHaveLength(1);
     const qr = qrOf(message, "line-volunteer")!;
@@ -624,7 +628,7 @@ describe("確認信的 LINE 群組", () => {
 
     const [message] = sent;
     expect(message.text).toContain(CHOIR_HINT);
-    expect(message.text).toContain(CHOIR_URL);
+    expect(message.text).toContain(`2099台北金華教堂即席唱詩班群組\n${CHOIR_URL}`);
     expect(message.text).not.toContain(VOLUNTEER_HINT);
     expect(message.text).not.toContain(OTHER_CHOIR_URL);
     expect(message.html).toContain('src="cid:line-choir"');

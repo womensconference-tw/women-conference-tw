@@ -151,7 +151,7 @@ type LineGroup = { hint: string; name: string; url: string; contentId: string };
 /** QR Code 圖片的設定。用 PNG：多數郵件 App 不顯示 SVG。 */
 export const QR_OPTIONS = { type: "png", width: 240, margin: 2, errorCorrectionLevel: "M" } as const;
 
-/** 紅字：自備物品。 */
+/** 紅字：自備物品、LINE 群組連結。 */
 const SUPPLIES_COLOR = "#c00";
 
 /**
@@ -234,7 +234,7 @@ ${supplies.map((row) => `• ${escapeHtml(line(row))}`).join("<br>\n")}</p>
 }${lineGroups
     .map(
       (group) => `<p>${escapeHtml(group.hint)}<br>
-<a href="${escapeHtml(group.url)}">${escapeHtml(group.name)}</a><br>
+<a href="${escapeHtml(group.url)}" style="color:${SUPPLIES_COLOR};font-weight:bold">${escapeHtml(group.name)}</a><br>
 <img src="cid:${group.contentId}" width="${QR_OPTIONS.width}" height="${QR_OPTIONS.width}" alt="${escapeHtml(t.email.lineGroups.qrAlt(group.name))}"></p>
 `,
     )
@@ -321,11 +321,12 @@ function conferenceTime(conference: NonNullable<EmailRow["conference"]>, locale:
 /** 她那間教堂的 LINE 群組（哪些人給哪個群組見 lineGroupLinks）。 */
 function lineGroupsOf(row: EmailRow, details: Details, locale: Locale, t: Messages): LineGroup[] {
   const venue = localized(row.venue, "name", locale);
+  const year = row.conference?.year;
   const { lineGroups } = t.email;
   return lineGroupLinks(details, row.venue).map(({ kind, url }) =>
     kind === "volunteer"
-      ? { hint: lineGroups.volunteerHint, name: lineGroups.volunteerName(venue), url, contentId: "line-volunteer" }
-      : { hint: lineGroups.choirHint, name: lineGroups.choirName(venue), url, contentId: "line-choir" },
+      ? { hint: lineGroups.volunteerHint, name: lineGroups.volunteerName(year, venue), url, contentId: "line-volunteer" }
+      : { hint: lineGroups.choirHint, name: lineGroups.choirName(year, venue), url, contentId: "line-choir" },
   );
 }
 

@@ -1319,7 +1319,7 @@ function Completed({
         )}
         {lineGroups && venue && (
           <div className="flex flex-col gap-1">
-            <p className="leading-snug font-semibold">{t.register.done.lineGroups.heading}</p>
+            <p className="leading-snug font-semibold">{t.register.done.lineGroupsHeading}</p>
             <ul className="flex flex-col gap-1">
               {lineGroups.links.map(({ kind, url }) => (
                 <li key={kind}>
@@ -1327,9 +1327,9 @@ function Completed({
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium break-all text-primary underline underline-offset-4"
+                    className="font-bold break-all text-destructive underline underline-offset-4"
                   >
-                    {t.register.done.lineGroups[kind === "volunteer" ? "volunteerName" : "choirName"](
+                    {t.email.lineGroups[kind === "volunteer" ? "volunteerName" : "choirName"](
                       lineGroups.year,
                       venue.name,
                     )}
