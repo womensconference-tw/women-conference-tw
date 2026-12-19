@@ -1,4 +1,5 @@
 import type { PostgrestSingleResponse, SupabaseClient } from "@supabase/supabase-js";
+import type { LineGroups } from "./line-groups";
 import type { Locale } from "./i18n/locale";
 import { localized } from "./i18n/localized";
 
@@ -155,7 +156,8 @@ export type Registration = {
 };
 
 export type SubmitResult =
-  | { ok: true; registration: Registration }
+  /** lineGroups：她有參加服務或即席唱詩班時，完成頁要給她的 LINE 群組（由報名動作另外讀取）。 */
+  | { ok: true; registration: Registration; lineGroups?: LineGroups }
   /** 送出時有課程或午餐額滿，fullIds 列出是哪幾項。 */
   | { ok: false; errors: RegistrationErrors; fullIds?: string[] };
 

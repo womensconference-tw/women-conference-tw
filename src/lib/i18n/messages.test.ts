@@ -36,6 +36,8 @@ describe("介面文字對照檔", () => {
     "landing.conferenceTime": ["SAMPLE_START", "SAMPLE_END"],
     "landing.conferenceStartsAt": ["SAMPLE_START"],
     "register.choirWithPart": ["SAMPLE_PART"],
+    "register.done.lineGroups.volunteerName": [2099, "SAMPLE_VENUE"],
+    "register.done.lineGroups.choirName": [2099, "SAMPLE_VENUE"],
     "register.pairedWith": ["SAMPLE_SESSION", "SAMPLE_COURSE"],
     "register.stepProgress": [2, 3, "SAMPLE_STEP"],
     "register.wardsOf": ["SAMPLE_STAKE"],

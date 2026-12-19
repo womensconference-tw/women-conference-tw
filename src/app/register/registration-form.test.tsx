@@ -753,3 +753,44 @@ describe("預覽報名表", () => {
     expect(screen.queryByRole("heading", { name: "報名完成" })).toBeNull();
   });
 });
+
+describe("完成頁的 LINE 群組", () => {
+  const VOLUNTEER_URL = "https://line.me/R/ti/g/volunteer";
+  const CHOIR_URL = "https://line.me/R/ti/g/choir";
+
+  async function submitEdit(result: SubmitResult) {
+    const user = userEvent.setup();
+    render(<RegistrationForm locale="zh" options={options} edit={edit} />);
+    updateMine.mockResolvedValueOnce(result);
+    await user.click(button("確認送出修改"));
+    await screen.findByRole("heading", { name: "修改完成" });
+  }
+
+  it("有參加服務和即席唱詩班：報名資料下面列出兩個群組的連結，名稱開頭是 [年度][群組]，沒有 QR Code", async () => {
+    await submitEdit({
+      ok: true,
+      registration: { ...found, choirPart: "alto", services: ["reception"] },
+      lineGroups: {
+        year: 2027,
+        links: [
+          { kind: "volunteer", url: VOLUNTEER_URL },
+          { kind: "choir", url: CHOIR_URL },
+        ],
+      },
+    });
+
+    const volunteer = screen.getByRole<HTMLAnchorElement>("link", { name: "[2027][群組]金華教堂志工群組" });
+    expect(volunteer.href).toBe(VOLUNTEER_URL);
+    const choir = screen.getByRole<HTMLAnchorElement>("link", { name: "[2027][群組]金華教堂即席唱詩班群組" });
+    expect(choir.href).toBe(CHOIR_URL);
+    expect(screen.getByText("請點下面的連結加入 LINE 群組：")).toBeTruthy();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("沒有要給的群組時不列 LINE 群組", async () => {
+    await submitEdit({ ok: true, registration: found });
+
+    expect(screen.queryByText("請點下面的連結加入 LINE 群組：")).toBeNull();
+    expect(screen.queryByRole("link", { name: /\[群組\]/ })).toBeNull();
+  });
+});

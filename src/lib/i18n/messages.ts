@@ -167,6 +167,12 @@ const zh = {
       registrationNumberHint: "查詢報名時，請用姓名和這組報名編號。請一定要記下來。",
       screenshotHint: "您沒有填 Email，請把上面的報名資料截圖保存，或請家人幫忙記下來。",
       anotherButton: "再幫一位報名",
+      // 有報名服務或即席唱詩班時，報名資料下面列出要加入的 LINE 群組。連結名稱開頭是「[年度][群組]」。
+      lineGroups: {
+        heading: "請點下面的連結加入 LINE 群組：",
+        volunteerName: (year: number, venue: string) => `[${year}][群組]${venue}志工群組`,
+        choirName: (year: number, venue: string) => `[${year}][群組]${venue}即席唱詩班群組`,
+      },
     },
   },
   lookup: {
@@ -470,6 +476,11 @@ const en = {
       screenshotHint:
         "You didn't give an email address. Please take a screenshot of your registration details above, or ask a family member to write them down.",
       anotherButton: "Register another person",
+      lineGroups: {
+        heading: "Please use these links to join the LINE groups:",
+        volunteerName: (year: number, venue: string) => `[${year}][Group] ${venue} volunteer group`,
+        choirName: (year: number, venue: string) => `[${year}][Group] ${venue} impromptu choir group`,
+      },
     },
   },
   lookup: {

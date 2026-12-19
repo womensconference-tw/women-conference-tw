@@ -8,6 +8,7 @@ import { RegistrationDetails } from "@/components/registration-details";
 import { buttonVariants } from "@/components/ui/button";
 import type { Locale } from "@/lib/i18n/locale";
 import { messages, type Messages } from "@/lib/i18n/messages";
+import type { LineGroups } from "@/lib/line-groups";
 import { PORTRAIT_RELEASES, type Release } from "@/lib/i18n/portrait-release";
 import {
   CHOIR_PARTS,
@@ -153,6 +154,8 @@ export function RegistrationForm({
   const [input, setInput] = useState<RegistrationInput>(initial?.input ?? emptyInput);
   const [errors, setErrors] = useState<RegistrationErrors>({});
   const [registration, setRegistration] = useState<Registration | null>(null);
+  // 完成頁要給她的 LINE 群組（送出成功時由伺服器帶回）。
+  const [lineGroups, setLineGroups] = useState<LineGroups | undefined>(undefined);
   // 送出時才發現額滿的課程、午餐，在新的名單讀進來之前先標成已額滿；讀取頁面時已額滿的由 options 標出。
   const [filledIds, setFilledIds] = useState<string[]>([]);
   // 每個場次選了哪門課或「不選課」。送出用的 input.courseIds 一律由這裡算出，兩者不會不一致。
@@ -345,6 +348,7 @@ export function RegistrationForm({
       if (settled(result)) submission.answered();
       if (result.ok) {
         setRegistration(result.registration);
+        setLineGroups(result.lineGroups);
       } else {
         // 已經不能選的場地、支聯會、支會取消選取，等新的名單讀進來讓她重選；不然畫面上看起來還選著。
         const { venue, stake, ward } = result.errors;
@@ -388,6 +392,7 @@ export function RegistrationForm({
     return (
       <Completed
         registration={registration}
+        lineGroups={lineGroups}
         stakeAndWard={
           edit && { stakeName: edit.registration.stakeName, wardName: edit.registration.wardName }
         }
@@ -1274,6 +1279,7 @@ function FieldError({
 
 function Completed({
   registration,
+  lineGroups,
   stakeAndWard,
   onBack,
   onAnother,
@@ -1281,6 +1287,8 @@ function Completed({
   t,
 }: {
   registration: Registration;
+  /** 她有參加服務或即席唱詩班時要加入的 LINE 群組；沒有就不列。 */
+  lineGroups?: LineGroups;
   /** 修改時查詢拿到的支聯會、支會名稱：它們可能已停用，不在選項裡。 */
   stakeAndWard?: { stakeName: string; wardName: string };
   /** 修改時回到查詢結果。 */
@@ -1291,6 +1299,7 @@ function Completed({
   t: Messages;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const venue = options.venues.find((option) => option.id === registration.venueId);
   // 送出後把報名資料的框捲到畫面最上面，手機一個畫面就能截圖。截圖提示放在框下面，不佔截圖的空間。
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "start" });
@@ -1307,6 +1316,28 @@ function Completed({
         />
         {registration.registrationNumber && (
           <p className="leading-snug">{t.register.done.registrationNumberHint}</p>
+        )}
+        {lineGroups && venue && (
+          <div className="flex flex-col gap-1">
+            <p className="leading-snug font-semibold">{t.register.done.lineGroups.heading}</p>
+            <ul className="flex flex-col gap-1">
+              {lineGroups.links.map(({ kind, url }) => (
+                <li key={kind}>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium break-all text-primary underline underline-offset-4"
+                  >
+                    {t.register.done.lineGroups[kind === "volunteer" ? "volunteerName" : "choirName"](
+                      lineGroups.year,
+                      venue.name,
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
       {!registration.email && (
