@@ -766,7 +766,7 @@ describe("完成頁的 LINE 群組", () => {
     await screen.findByRole("heading", { name: "修改完成" });
   }
 
-  it("有參加服務和即席唱詩班：報名資料下面列出兩個群組的連結，名稱開頭是 [年度][群組]，沒有 QR Code", async () => {
+  it("有參加服務和即席唱詩班：報名資料下面用紅字列出兩個群組的連結，名稱開頭是年度，沒有 QR Code", async () => {
     await submitEdit({
       ok: true,
       registration: { ...found, choirPart: "alto", services: ["reception"] },
@@ -779,10 +779,11 @@ describe("完成頁的 LINE 群組", () => {
       },
     });
 
-    const volunteer = screen.getByRole<HTMLAnchorElement>("link", { name: "[2027][群組]金華教堂志工群組" });
+    const volunteer = screen.getByRole<HTMLAnchorElement>("link", { name: "2027金華教堂志工群組" });
     expect(volunteer.href).toBe(VOLUNTEER_URL);
-    const choir = screen.getByRole<HTMLAnchorElement>("link", { name: "[2027][群組]金華教堂即席唱詩班群組" });
+    const choir = screen.getByRole<HTMLAnchorElement>("link", { name: "2027金華教堂即席唱詩班群組" });
     expect(choir.href).toBe(CHOIR_URL);
+    for (const link of [volunteer, choir]) expect(link.className).toContain("text-destructive");
     expect(screen.getByText("請點下面的連結加入 LINE 群組：")).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
   });
@@ -791,6 +792,6 @@ describe("完成頁的 LINE 群組", () => {
     await submitEdit({ ok: true, registration: found });
 
     expect(screen.queryByText("請點下面的連結加入 LINE 群組：")).toBeNull();
-    expect(screen.queryByRole("link", { name: /\[群組\]/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /群組$/ })).toBeNull();
   });
 });

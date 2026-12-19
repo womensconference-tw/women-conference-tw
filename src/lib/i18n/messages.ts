@@ -167,12 +167,8 @@ const zh = {
       registrationNumberHint: "查詢報名時，請用姓名和這組報名編號。請一定要記下來。",
       screenshotHint: "您沒有填 Email，請把上面的報名資料截圖保存，或請家人幫忙記下來。",
       anotherButton: "再幫一位報名",
-      // 有報名服務或即席唱詩班時，報名資料下面列出要加入的 LINE 群組。連結名稱開頭是「[年度][群組]」。
-      lineGroups: {
-        heading: "請點下面的連結加入 LINE 群組：",
-        volunteerName: (year: number, venue: string) => `[${year}][群組]${venue}志工群組`,
-        choirName: (year: number, venue: string) => `[${year}][群組]${venue}即席唱詩班群組`,
-      },
+      // 有報名服務或即席唱詩班時，報名資料下面列出要加入的 LINE 群組（名稱和確認信一樣，見 email.lineGroups）。
+      lineGroupsHeading: "請點下面的連結加入 LINE 群組：",
     },
   },
   lookup: {
@@ -270,8 +266,10 @@ const zh = {
       volunteerHint:
         "如果您已報名參加大會的服務工作（前一天準備、中翻英翻譯、當天接待或活動後復原），請點選下列連結加入 LINE 群組",
       choirHint: "如果您已報名參加即席唱詩班，請點選下列連結加入 LINE 群組",
-      volunteerName: (venue: string) => `${venue}志工群組`,
-      choirName: (venue: string) => `${venue}即席唱詩班群組`,
+      // 群組名稱開頭是年度，例如「2027金華教堂志工群組」；報名完成頁也用。
+      // 資料庫還是舊版（確認信拿不到年度）時 year 是 undefined，只寫教堂名稱。
+      volunteerName: (year: number | undefined, venue: string) => `${year ?? ""}${venue}志工群組`,
+      choirName: (year: number | undefined, venue: string) => `${year ?? ""}${venue}即席唱詩班群組`,
       scanHint: "在電腦上看信的話，請用手機的 LINE 掃描 QR Code 加入。",
       qrAlt: (group: string) => `${group}的 QR Code`,
     },
@@ -476,11 +474,7 @@ const en = {
       screenshotHint:
         "You didn't give an email address. Please take a screenshot of your registration details above, or ask a family member to write them down.",
       anotherButton: "Register another person",
-      lineGroups: {
-        heading: "Please use these links to join the LINE groups:",
-        volunteerName: (year: number, venue: string) => `[${year}][Group] ${venue} volunteer group`,
-        choirName: (year: number, venue: string) => `[${year}][Group] ${venue} impromptu choir group`,
-      },
+      lineGroupsHeading: "Please use these links to join the LINE groups:",
     },
   },
   lookup: {
@@ -577,8 +571,9 @@ const en = {
       volunteerHint:
         "If you signed up to serve at the conference (preparing the day before, translation, reception or cleanup), please use this link to join the LINE group",
       choirHint: "If you signed up for the impromptu choir, please use this link to join the LINE group",
-      volunteerName: (venue: string) => `${venue} volunteer group`,
-      choirName: (venue: string) => `${venue} impromptu choir group`,
+      volunteerName: (year: number | undefined, venue: string) => `${year ? `${year} ` : ""}${venue} volunteer group`,
+      choirName: (year: number | undefined, venue: string) =>
+        `${year ? `${year} ` : ""}${venue} impromptu choir group`,
       scanHint: "If you are reading this on a computer, scan the QR code with LINE on your phone to join.",
       qrAlt: (group: string) => `QR code for ${group}`,
     },
