@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { getLocale } from "@/lib/i18n/server";
+import { getLineGroups } from "@/lib/line-groups";
 import { queueConfirmationEmail } from "@/lib/queue-confirmation-email";
 import {
   cancelRegistration,
@@ -34,7 +35,7 @@ export async function lookUp(input: unknown): Promise<LookupResult> {
 /**
  * 修改報名送出：哪一筆、查詢時用的姓名與電話（或報名編號）、修改後的報名表內容，以及送出編號
  * （回應斷掉後重按沿用同一個，不會多改一次、多寄一封信）。
- * 是否報名中、姓名與電話是否符合、名額等由資料庫判斷。成功後寄確認信。
+ * 是否報名中、姓名與電話是否符合、名額等由資料庫判斷。成功後寄確認信，並帶回完成頁要給她的 LINE 群組。
  */
 export async function updateMine(input: unknown): Promise<SubmitResult> {
   const raw = (input ?? {}) as Record<string, unknown>;
@@ -49,6 +50,7 @@ export async function updateMine(input: unknown): Promise<SubmitResult> {
   });
   if (result.ok) queueConfirmationEmail(result.registration.id, "updated", submissionKey);
   if (optionsMayHaveChanged(result)) refresh();
+  if (result.ok) return { ...result, lineGroups: await getLineGroups(createServiceClient, result.registration) };
   return result;
 }
 

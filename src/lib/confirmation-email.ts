@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import QRCode from "qrcode";
 import { languageTags, parseLocale, type Locale } from "./i18n/locale";
 import { localized } from "./i18n/localized";
+import { lineGroupLinks } from "./line-groups";
 import { messages, type Messages } from "./i18n/messages";
 import {
   summarizeRegistration,
@@ -317,32 +318,15 @@ function conferenceTime(conference: NonNullable<EmailRow["conference"]>, locale:
   return `${date}${locale === "en" ? " " : ""}${time}`;
 }
 
-/**
- * 她那間教堂的 LINE 群組（GLOSSARY「服務意願」）：勾了任一項服務（前一天準備、中翻英翻譯、當天接待、活動後復原）
- * 給志工群組，有選聲部給即席唱詩班群組。
- * 教堂沒填連結就不給那一個。
- */
+/** 她那間教堂的 LINE 群組（哪些人給哪個群組見 lineGroupLinks）。 */
 function lineGroupsOf(row: EmailRow, details: Details, locale: Locale, t: Messages): LineGroup[] {
   const venue = localized(row.venue, "name", locale);
   const { lineGroups } = t.email;
-  const groups: LineGroup[] = [];
-  if (details.services.length > 0 && row.venue.volunteer_line_url) {
-    groups.push({
-      hint: lineGroups.volunteerHint,
-      name: lineGroups.volunteerName(venue),
-      url: row.venue.volunteer_line_url,
-      contentId: "line-volunteer",
-    });
-  }
-  if (details.choirPart && row.venue.choir_line_url) {
-    groups.push({
-      hint: lineGroups.choirHint,
-      name: lineGroups.choirName(venue),
-      url: row.venue.choir_line_url,
-      contentId: "line-choir",
-    });
-  }
-  return groups;
+  return lineGroupLinks(details, row.venue).map(({ kind, url }) =>
+    kind === "volunteer"
+      ? { hint: lineGroups.volunteerHint, name: lineGroups.volunteerName(venue), url, contentId: "line-volunteer" }
+      : { hint: lineGroups.choirHint, name: lineGroups.choirName(venue), url, contentId: "line-choir" },
+  );
 }
 
 function escapeHtml(value: string): string {
