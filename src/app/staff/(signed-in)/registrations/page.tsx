@@ -96,7 +96,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
   const canView = me.role === "admin";
 
   return (
-    <main className="flex flex-col gap-6">
+    <main data-wide-page className="flex flex-col gap-6">
       <ResultMessage searchParams={searchParams} done={DONE} errors={{}} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">報名名單{selected && `（${selected.year} 年）`}</h1>
