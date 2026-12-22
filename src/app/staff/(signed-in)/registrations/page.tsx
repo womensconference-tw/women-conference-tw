@@ -165,7 +165,8 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
         。
       </p>
 
-      {items.length > 0 && (
+      {/* 表頭篩選後沒有符合的，仍顯示表頭，才能把篩選改回「全部」。 */}
+      {(items.length > 0 || columns.consent || columns.status) && (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
@@ -186,6 +187,13 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
               </tr>
             </thead>
             <tbody>
+              {items.length === 0 && (
+                <tr className="border-b">
+                  <td colSpan={canView ? 9 : 8} className="p-2 text-muted-foreground">
+                    沒有符合條件的報名。
+                  </td>
+                </tr>
+              )}
               {items.map((item) => (
                 <tr key={item.id} className={cn("border-b", item.status === "cancelled" && "text-muted-foreground")}>
                   <td className="p-2 font-semibold">

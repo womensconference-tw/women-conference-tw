@@ -10,6 +10,7 @@ export type ColumnFilterOption = { label: string; href: string; selected: boolea
 /**
  * 名單表頭的篩選（肖像授權、狀態）：欄名旁有上下箭頭，點了選「全部／同意／不同意」這類選項，選完馬上換成篩選後的名單。
  * 用看不見的下拉選單蓋在欄名上，手機和電腦都用瀏覽器原本的選單，鍵盤也操作得到。
+ * 下拉選單看不見，它自己的焦點框也看不見，所以用鍵盤移到這裡時在欄名外面畫框。
  * 每個選項的網址由伺服器算好（保留搜尋字、年度等其他條件）。換頁要等資料庫，等的時候蓋住整個畫面轉圈圈。
  */
 export function ColumnFilter({ label, options }: { label: string; options: ColumnFilterOption[] }) {
@@ -20,7 +21,7 @@ export function ColumnFilter({ label, options }: { label: string; options: Colum
   const active = selected > 0 ? options[selected] : undefined;
 
   return (
-    <label className="relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap hover:underline">
+    <label className="relative inline-flex cursor-pointer items-center gap-1 rounded whitespace-nowrap outline-offset-2 hover:underline has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-ring">
       <span>
         {label}
         {active && `：${active.label}`}
