@@ -51,6 +51,17 @@ export function isRegistrationFilter(value: unknown): value is RegistrationFilte
   return value === "duplicates" || value === "cross_region";
 }
 
+/** 名單表頭「肖像授權」「狀態」兩欄的篩選：只看同意或不同意、只看有效或已取消。沒給的那一欄不篩選。 */
+export type RegistrationColumnFilters = { consent?: "yes" | "no"; status?: RegistrationStatus };
+
+/** 從網址讀出表頭篩選；不認得的值（網址被改過）當成沒篩選。 */
+export function parseColumnFilters(consent: unknown, status: unknown): RegistrationColumnFilters {
+  return {
+    consent: consent === "yes" || consent === "no" ? consent : undefined,
+    status: status === "registered" || status === "cancelled" ? status : undefined,
+  };
+}
+
 /** 一次最多列出的筆數；超過時請用搜尋縮小範圍。 */
 export const LIST_LIMIT = 200;
 
@@ -59,12 +70,14 @@ export const LIST_LIMIT = 200;
  * 整理後只剩數字（可有開頭的 +）時找電話或報名編號，否則找姓名。都是部分相符。
  * `total` 是符合的總筆數，可能比列出的多（見 LIST_LIMIT）。
  * 給了 `filter` 時只列出疑似重複或跨區的報名（見 RegistrationFilter）。疑似重複和跨區都只在自己範圍內比對。
+ * `columns` 再依肖像授權、狀態縮小（見 RegistrationColumnFilters），可以和上面的條件一起用。
  */
 export async function listRegistrations(
   supabase: SupabaseClient,
   query: string,
   year?: number,
   filter?: RegistrationFilter,
+  columns: RegistrationColumnFilters = {},
 ): Promise<{ items: RegistrationListItem[]; total: number }> {
   let request = supabase
     .from("registrations")
@@ -92,6 +105,10 @@ export async function listRegistrations(
     // 只看還要來的人；已取消的在一般名單上仍標著跨區。
     request = request.eq("is_cross_region", true).eq("status", "registered");
   }
+
+  if (columns.consent === "yes") request = request.not("portrait_consented_at", "is", null);
+  else if (columns.consent === "no") request = request.is("portrait_consented_at", null);
+  if (columns.status) request = request.eq("status", columns.status);
 
   const { data, count, error } = await request.order("created_at", { ascending: false }).limit(LIST_LIMIT);
   if (error) throw error;

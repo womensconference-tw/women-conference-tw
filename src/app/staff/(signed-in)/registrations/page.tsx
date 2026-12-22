@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { REGISTRANT_ROLE_LABELS } from "@/lib/registration";
 import {
   isRegistrationFilter,
   listRegistrations,
+  parseColumnFilters,
   REGISTRATION_STATUS_LABELS,
+  type RegistrationColumnFilters,
   type RegistrationFilter,
 } from "@/lib/registration-list";
 import { allowedExports, staffExportFileName } from "@/lib/staff-export";
@@ -14,9 +15,11 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { listConferences } from "@/lib/years";
 import { getCurrentStaff } from "../../current-staff";
+import { NavLink } from "../../nav-link";
 import { ResultMessage } from "../../result-message";
 import { buttonClass, formatTime, inputClass } from "../../ui";
 import { SubmitButton } from "../../submit-button";
+import { ColumnFilter, type ColumnFilterOption } from "./column-filter";
 import { ExportButtons } from "./export-buttons";
 
 export const metadata: Metadata = { title: "報名名單" };
@@ -30,6 +33,38 @@ function Tag({ children }: { children: string }) {
       {children}
     </span>
   );
+}
+
+const CONSENT_OPTIONS = { yes: "同意", no: "不同意" } as const;
+
+/**
+ * 表頭篩選的選項（第一個是「全部」）與各自的網址：保留目前的搜尋字、年度、顯示，只換掉這一欄的條件。
+ * 不帶 done（剛儲存的提示），換篩選時不再顯示。
+ */
+function columnOptions<K extends keyof RegistrationColumnFilters>(
+  key: K,
+  labels: Record<NonNullable<RegistrationColumnFilters[K]>, string>,
+  current: { q: string; year?: number; show?: RegistrationFilter; columns: RegistrationColumnFilters },
+): ColumnFilterOption[] {
+  const href = (value: string | undefined) => {
+    const params = new URLSearchParams();
+    if (current.year !== undefined) params.set("year", String(current.year));
+    if (current.q) params.set("q", current.q);
+    if (current.show) params.set("show", current.show);
+    const columns = { ...current.columns, [key]: value };
+    if (columns.consent) params.set("consent", columns.consent);
+    if (columns.status) params.set("status", columns.status);
+    const search = params.toString();
+    return `/staff/registrations${search ? `?${search}` : ""}`;
+  };
+  return [
+    { label: "全部", href: href(undefined), selected: current.columns[key] === undefined },
+    ...Object.entries<string>(labels).map(([value, label]) => ({
+      label,
+      href: href(value),
+      selected: current.columns[key] === value,
+    })),
+  ];
 }
 
 const DONE = { added: "已新增報名。", updated: "已儲存修改。", cancelled: "已取消報名。" };
@@ -47,13 +82,15 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
   // 版面和頁面同時執行，版面的導向擋不住這裡，自己也要檢查。
   if (!me) redirect("/staff/login");
 
-  const { q, year: yearParam, show } = await searchParams;
+  const { q, year: yearParam, show, consent, status } = await searchParams;
+  const columns = parseColumnFilters(consent, status);
   const query = typeof q === "string" ? q : "";
   const filter = isRegistrationFilter(show) ? show : undefined;
   const years = await listConferences(supabase);
   // 沒選、或選的年度不在清單裡（網址被改過）時，是目前年度；還沒有目前年度時沒有報名可列。
   const selected = years.find((year) => String(year.year) === yearParam) ?? years.find((year) => year.isCurrent);
-  const { items, total } = await listRegistrations(supabase, query, selected?.year, filter);
+  const { items, total } = await listRegistrations(supabase, query, selected?.year, filter, columns);
+  const current = { q: query, year: selected?.isCurrent ? undefined : selected?.year, show: filter, columns };
   const canEdit = me.role === "admin" && Boolean(selected?.isCurrent);
   // 總管理員每一年度的報名都能打開詳細頁看寄信紀錄（#18）；只有目前年度的有效報名能修改。
   const canView = me.role === "admin";
@@ -64,9 +101,9 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">報名名單{selected && `（${selected.year} 年）`}</h1>
         {canEdit && (
-          <Link href="/staff/registrations/new" className={cn(buttonVariants(), buttonClass, "font-bold")}>
+          <NavLink href="/staff/registrations/new" className={cn(buttonVariants(), buttonClass, "font-bold")}>
             新增報名
-          </Link>
+          </NavLink>
         )}
       </div>
       {selected && (
@@ -103,6 +140,9 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
             ))}
           </select>
         </label>
+        {/* 搜尋時保留表頭的篩選。 */}
+        {columns.consent && <input type="hidden" name="consent" value={columns.consent} />}
+        {columns.status && <input type="hidden" name="status" value={columns.status} />}
         <SubmitButton navigates pendingLabel="搜尋中…" className={cn(buttonVariants(), buttonClass, "font-bold")}>
           搜尋
         </SubmitButton>
@@ -116,8 +156,8 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
         </p>
       )}
       <p role="status">
-        {query.trim() || filter ? `找到 ${total} 筆` : `共 ${total} 筆`}
-        {!filter && "（含已取消）"}
+        {query.trim() || filter || columns.consent || columns.status ? `找到 ${total} 筆` : `共 ${total} 筆`}
+        {!filter && !columns.status && "（含已取消）"}
         {total > items.length &&
           (filter === "duplicates"
             ? `，依支會與姓名排序只列出前 ${items.length} 筆，請用搜尋縮小範圍`
@@ -135,8 +175,12 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
                 <th className="p-2">支聯會／支會</th>
                 <th className="p-2">場地</th>
                 <th className="p-2">身分類別</th>
-                <th className="p-2">肖像授權</th>
-                <th className="p-2">狀態</th>
+                <th className="p-2">
+                  <ColumnFilter label="肖像授權" options={columnOptions("consent", CONSENT_OPTIONS, current)} />
+                </th>
+                <th className="p-2">
+                  <ColumnFilter label="狀態" options={columnOptions("status", REGISTRATION_STATUS_LABELS, current)} />
+                </th>
                 <th className="p-2">報名時間</th>
                 {canView && <th className="p-2"><span className="sr-only">修改／查看</span></th>}
               </tr>
@@ -166,9 +210,9 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
                   {canView && (
                     <td className="p-2 whitespace-nowrap">
                       {/* 已取消、舊年度的不能修改，但可以看寄信紀錄（例如取消信有沒有寄出）。 */}
-                      <Link href={`/staff/registrations/${item.id}`} className="font-semibold underline">
+                      <NavLink href={`/staff/registrations/${item.id}`} className="font-semibold underline">
                         {canEdit && item.status === "registered" ? "修改" : "查看"}
-                      </Link>
+                      </NavLink>
                     </td>
                   )}
                 </tr>

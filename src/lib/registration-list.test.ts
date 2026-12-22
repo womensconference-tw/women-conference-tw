@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { adminClient, anonClient, must, signedInClient } from "../../test/supabase";
-import { getRegistrationForEdit, listRegistrations } from "./registration-list";
+import { getRegistrationForEdit, listRegistrations, parseColumnFilters } from "./registration-list";
 
 const admin = adminClient();
 const DAY = 24 * 60 * 60 * 1000;
@@ -333,6 +333,38 @@ describe("後台報名名單的內容與搜尋", () => {
         email,
       ).toEqual({ 王小美: true, 陳大明: false });
     }
+  });
+
+  it("可以只看同意或不同意肖像授權、只看有效或已取消的報名，兩個條件可以一起用", async () => {
+    await seed({ name: "同意有效", venue: "jinhua", stake: "taipei" });
+    const declined = await seed({ name: "不同意有效", venue: "jinhua", stake: "taipei" });
+    const cancelled = await seed({ name: "同意已取消", venue: "jinhua", stake: "taipei" });
+    const both = await seed({ name: "不同意已取消", venue: "jinhua", stake: "taipei" });
+    must(await admin.from("registrations").update({ portrait_consented_at: null }).in("id", [declined, both]));
+    must(
+      await admin
+        .from("registrations")
+        .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+        .in("id", [cancelled, both]),
+    );
+    const client = await signedInClient("head@example.com");
+    const filtered = async (columns: Parameters<typeof listRegistrations>[4]) => {
+      const { items, total } = await listRegistrations(client, "", undefined, undefined, columns);
+      expect(total).toBe(items.length);
+      return items.map((item) => item.name).sort();
+    };
+
+    expect(await filtered({ consent: "yes" })).toEqual(["同意已取消", "同意有效"]);
+    expect(await filtered({ consent: "no" })).toEqual(["不同意已取消", "不同意有效"]);
+    expect(await filtered({ status: "registered" })).toEqual(["不同意有效", "同意有效"]);
+    expect(await filtered({ status: "cancelled" })).toEqual(["不同意已取消", "同意已取消"]);
+    expect(await filtered({ consent: "no", status: "registered" })).toEqual(["不同意有效"]);
+    expect(await filtered({})).toHaveLength(4);
+  });
+
+  it("網址上不認得的篩選值當成沒篩選", () => {
+    expect(parseColumnFilters("yes", "cancelled")).toEqual({ consent: "yes", status: "cancelled" });
+    expect(parseColumnFilters("maybe", ["registered"])).toEqual({ consent: undefined, status: undefined });
   });
 
   it("支會停用後，課務組、報報組仍看得到舊報名的支聯會與支會名稱", async () => {
