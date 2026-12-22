@@ -165,16 +165,17 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
         。
       </p>
 
-      {/* 表頭篩選後沒有符合的，仍顯示表頭，才能把篩選改回「全部」。 */}
+      {/* 表頭篩選後沒有符合的，仍顯示表頭，才能把篩選改回「全部」。
+          會折行的欄位設最小寬度：手機上寧可左右捲動，也不把支聯會／支會擠成一字一行。 */}
       {(items.length > 0 || columns.consent || columns.status) && (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b-2">
-                <th className="p-2">姓名</th>
+                <th className="min-w-[6em] p-2">姓名</th>
                 <th className="p-2">電話／報名編號</th>
-                <th className="p-2">支聯會／支會</th>
-                <th className="p-2">場地</th>
+                <th className="min-w-[10em] p-2">支聯會／支會</th>
+                <th className="min-w-[6em] p-2">場地</th>
                 <th className="p-2">身分類別</th>
                 <th className="p-2">
                   <ColumnFilter label="肖像授權" options={columnOptions("consent", CONSENT_OPTIONS, current)} />
