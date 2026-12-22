@@ -172,7 +172,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/st
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b-2">
-                <th className="min-w-[5em] p-2">姓名</th>
+                <th className="min-w-[6em] p-2">姓名</th>
                 <th className="p-2">電話／報名編號</th>
                 <th className="min-w-[10em] p-2">支聯會／支會</th>
                 <th className="min-w-[6em] p-2">場地</th>
