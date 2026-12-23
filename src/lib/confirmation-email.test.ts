@@ -127,7 +127,7 @@ afterEach(async () => {
 
 async function registered(overrides: Partial<RegistrationInput> = {}, locale: Locale = "zh") {
   const result = await submitRegistration(
-    anonClient(),
+    serverClient(),
     {
       name: "王小美",
       phone: "0912345678",
@@ -341,7 +341,7 @@ describe("寄確認信", () => {
     };
 
     for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await submitRegistration(anonClient(), input, "zh", key);
+      const result = await submitRegistration(serverClient(), input, "zh", key);
       if (!result.ok) throw new Error(JSON.stringify(result));
       await sendConfirmationEmail(serverClient(), result.registration.id, "registered", send, undefined, key);
     }

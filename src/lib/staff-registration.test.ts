@@ -172,7 +172,7 @@ async function publicRegistration(overrides: Partial<RegistrationInput> = {}) {
     ...validInput({ name: "李大華", courseIds: [quiltingId], lunchOptionId: bentoId }),
     ...overrides,
   };
-  const result = await submitRegistration(anonClient(), input, "zh");
+  const result = await submitRegistration(serverClient(), input, "zh");
   if (!result.ok) throw new Error(`報名失敗：${JSON.stringify(result.errors)}`);
   return result.registration.id;
 }
@@ -610,7 +610,7 @@ describe("後台回應斷掉後重送", () => {
   it("前台用過的送出編號，後台不能拿來新增或修改", async () => {
     const head = await signedInClient("head@example.com");
     const key = crypto.randomUUID();
-    const saved = await submitRegistration(anonClient(), validInput(), "zh", key);
+    const saved = await submitRegistration(serverClient(), validInput(), "zh", key);
     if (!saved.ok) throw new Error("報名失敗");
 
     const added = await staffSubmitRegistration(head, validInput(), { confirmFull: false, submissionKey: key });

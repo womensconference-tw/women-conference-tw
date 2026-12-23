@@ -122,7 +122,7 @@ async function registered(overrides: Partial<RegistrationInput> = {}, locale: "z
     role: "attendee",
     ...overrides,
   };
-  const result = await submitRegistration(anonClient(), input, locale);
+  const result = await submitRegistration(serverClient(), input, locale);
   if (!result.ok) throw new Error(JSON.stringify(result));
   return result.registration;
 }
