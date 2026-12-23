@@ -9,6 +9,7 @@
  * - 其他欄位都通過檢查、寫入之後才比對（見下方），不能拿來不留痕跡地試探。
  * - 送出編號用過時照舊回傳上次存下的報名（回應斷掉後重按），不算重複。
  * 後台（staff_submit_registration）不擋，總管理員仍可以代為新增。
+ * 只開放給網站伺服器呼叫（見檔案最後）。
  */
 create or replace function public.submit_registration(
   p_venue_id uuid,
@@ -105,5 +106,10 @@ begin
 end;
 $$;
 
-revoke all on function public.submit_registration from public;
-grant execute on function public.submit_registration to anon, authenticated;
+/*
+ * 送出報名改成只有網站伺服器能呼叫（ADR 0009）。回應會透露某組姓名與電話有沒有報名，
+ * 訪客能直接呼叫的話，可以要 PostgREST 對回傳值加篩選與轉型：沒報名的那次轉型失敗、整筆撤銷，
+ * 有報名的那次回 already_registered，不留下任何紀錄就能一組一組猜電話。
+ */
+revoke all on function public.submit_registration from public, anon, authenticated;
+grant execute on function public.submit_registration to service_role;

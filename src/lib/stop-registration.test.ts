@@ -153,7 +153,7 @@ function validInput(overrides: Partial<RegistrationInput> = {}): RegistrationInp
 }
 
 function submit(overrides: Partial<RegistrationInput> = {}) {
-  return submitRegistration(anonClient(), validInput(overrides), "zh");
+  return submitRegistration(serverClient(), validInput(overrides), "zh");
 }
 
 async function registrationCount(name: string) {
@@ -769,7 +769,7 @@ describe("只有總管理員能停止、重新開放、調名額、換教室", (
     await openRegistration();
     await stop("course", course);
 
-    const { error } = await anonClient().rpc("submit_registration", {
+    const { error } = await serverClient().rpc("submit_registration", {
       p_venue_id: venueId,
       p_stake_id: stakeId,
       p_ward_id: wardId,

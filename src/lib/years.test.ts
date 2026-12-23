@@ -947,7 +947,7 @@ describe("切換目前年度時有人正在報名", () => {
 
   // 先鎖住報名會碰到的那一列，讓報名讀完目前年度之後卡在那裡；這時才開始切換。
   it.each([
-    ["送出報名", "lunch_options", () => lunchId, () => submitRegistration(anonClient(), input(), "zh")],
+    ["送出報名", "lunch_options", () => lunchId, () => submitRegistration(serverClient(), input(), "zh")],
     [
       "修改報名",
       "registrations",
@@ -986,7 +986,7 @@ describe("切換目前年度時有人正在報名", () => {
   it("切換之後才送出的舊年度報名表，不會寫進舊年度", async () => {
     await switchedTo(await copied());
 
-    const result = await submitRegistration(anonClient(), input(), "zh");
+    const result = await submitRegistration(serverClient(), input(), "zh");
 
     expect(result.ok).toBe(false);
     expect((await listRegistrations(headAdmin, "", 2099)).items.map((item) => item.name)).toEqual(["已報名的"]);

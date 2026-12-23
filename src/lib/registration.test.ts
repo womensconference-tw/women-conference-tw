@@ -169,7 +169,7 @@ async function openRegistration() {
 /** 以前台訪客的身分送出報名；還沒開放報名的話先開放。 */
 async function submit(input: RegistrationInput, locale: Locale = "zh"): Promise<SubmitResult> {
   await openRegistration();
-  return submitRegistration(anonClient(), input, locale);
+  return submitRegistration(serverClient(), input, locale);
 }
 
 function validInput(overrides: Partial<RegistrationInput> = {}): RegistrationInput {
@@ -362,7 +362,7 @@ describe("送出報名", () => {
         .eq("id", conferenceId!),
     );
 
-    const result = await submitRegistration(anonClient(), validInput(), "zh");
+    const result = await submitRegistration(serverClient(), validInput(), "zh");
 
     expect(result).toEqual({ ok: false, errors: { form: "notOpen" } });
   });
@@ -1444,7 +1444,7 @@ describe("跨過開放時間的修改", () => {
           insert into public.sessions (conference_id, venue_id, name_zh)
           values (${conferenceId!}, ${venueId}, '延後時偷加的場次')`;
         await new Promise((resolve) => setTimeout(resolve, 2000));
-        visitor = await submitRegistration(anonClient(), validInput({ name: "原定時間報名" }), "zh");
+        visitor = await submitRegistration(serverClient(), validInput({ name: "原定時間報名" }), "zh");
       });
 
       await expect(attempt).rejects.toThrow(/registration_opens_at_locked|programme_locked/);
@@ -1567,11 +1567,30 @@ describe("看不見的空白字元", () => {
   });
 });
 
-// 匿名訪客可以不經過報名服務，直接呼叫資料庫的送出函式，所以資料庫自己也要擋。
+// 網站伺服器也可能不經過報名服務的整理就呼叫（或權限萬一設錯），所以資料庫自己也要擋。
 describe("直接呼叫資料庫的送出函式", () => {
+  // ADR 0009：送出的回應會透露姓名與電話有沒有報名，訪客不能直接呼叫。
+  it("訪客拿公開的金鑰直接呼叫被拒絕，不新增報名", async () => {
+    await openRegistration();
+    const { error } = await anonClient().rpc("submit_registration", {
+      p_venue_id: venueId,
+      p_stake_id: taipeiStakeId,
+      p_ward_id: xindianWardId,
+      p_name: "直接呼叫",
+      p_phone: "0912345678",
+      p_email: null,
+      p_line_id: null,
+      p_portrait_consent: true,
+      p_locale: "zh",
+    });
+
+    expect(error?.code).toBe("42501");
+    expect(await countByName("直接呼叫")).toBe(0);
+  });
+
   async function callDirectly(overrides: Record<string, unknown> = {}) {
     await openRegistration();
-    return anonClient()
+    return serverClient()
       .rpc("submit_registration", {
         p_venue_id: venueId,
         p_stake_id: taipeiStakeId,
@@ -1657,7 +1676,7 @@ describe("身分類別", () => {
 
   it("直接呼叫資料庫送出不認得的身分類別時被拒絕", async () => {
     await openRegistration();
-    const { error } = await anonClient().rpc("submit_registration", {
+    const { error } = await serverClient().rpc("submit_registration", {
       p_venue_id: venueId,
       p_stake_id: taipeiStakeId,
       p_ward_id: xindianWardId,
@@ -2878,7 +2897,7 @@ describe("回應斷掉後重送", () => {
 
   async function submitWithKey(input: RegistrationInput, key: string) {
     await openRegistration();
-    return submitRegistration(anonClient(), input, "zh", key);
+    return submitRegistration(serverClient(), input, "zh", key);
   }
 
   function updateWithKey(registrationId: string, overrides: Partial<RegistrationChanges>, key: string, lookup = credentials) {
@@ -3009,8 +3028,8 @@ describe("回應斷掉後重送", () => {
   it("重送前切換了畫面語言，仍回傳上次存下的報名", async () => {
     const key = crypto.randomUUID();
     await openRegistration();
-    const first = await submitRegistration(anonClient(), validInput(), "zh", key);
-    const again = await submitRegistration(anonClient(), validInput(), "en", key);
+    const first = await submitRegistration(serverClient(), validInput(), "zh", key);
+    const again = await submitRegistration(serverClient(), validInput(), "en", key);
 
     expect(again).toEqual(first);
     expect(await registrationCount()).toBe(1);
