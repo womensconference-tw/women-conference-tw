@@ -156,6 +156,7 @@ const zh = {
       portraitConsentRequired: "請選擇是否同意肖像使用授權。",
       roleInvalid: "請選擇身分類別。",
       notOpen: "目前不在報名期間，報名沒有送出。",
+      alreadyRegistered: "這個姓名和電話已經報名過了，報名沒有再送出一次。要看或修改報名資料，請回報名首頁按「查詢或修改報名」。如果是幫同一支電話的家人報名，請確認姓名有沒有填錯。",
       notFound: "找不到這筆報名，可能已經取消了。請重新查詢。",
       cancelled: "這筆報名已經取消，不能修改。要參加的話，請重新報名。",
       tooManyAttempts: "這個姓名查詢失敗太多次，請過一小時再試。",
@@ -457,6 +458,8 @@ const en = {
       portraitConsentRequired: "Please choose whether you agree to the release to use your image.",
       roleInvalid: "Please choose your role.",
       notOpen: "Registration is not open right now. Your registration was not submitted.",
+      alreadyRegistered:
+        "This name and phone number are already registered, so this registration was not submitted again. To see or change the registration, go back to the registration home page and choose \"Look up or change a registration\". If you are registering a family member who shares this phone, please check the name.",
       notFound:
         "We couldn't find this registration. It may have been cancelled. Please look it up again.",
       cancelled:

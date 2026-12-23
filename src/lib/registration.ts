@@ -122,6 +122,8 @@ export type RegistrationError =
   | "portraitConsentRequired"
   | "roleInvalid"
   | "notOpen"
+  /** 同一組姓名和電話已經報名過（還沒取消），不再新增。 */
+  | "alreadyRegistered"
   /** 修改時找不到這筆報名：姓名、電話不符，或剛被取消。 */
   | "notFound"
   /** 修改時同一個姓名猜錯太多次，和查詢一起暫停一陣子。 */
@@ -507,6 +509,8 @@ const databaseErrors: Record<string, RegistrationErrors> = {
   course_pair_incomplete: { courses: "coursePairRequired" },
   // 午餐不在所選場地（例如她填表時剛被刪除）：請她重新選。
   lunch_invalid: { lunch: "lunchUnavailable" },
+  // 同一組姓名和電話已經有一筆有效報名：不再新增，請她到查詢報名看或修改。
+  already_registered: { form: "alreadyRegistered" },
   // 以下只有修改時會出現：同一個姓名猜錯太多次，或想改掉有沒有電話。
   // 找不到她的報名（姓名、電話不符或已取消）時，修改函式回傳空值，不丟出代碼（見 saved）。
   too_many_attempts: { form: "tooManyAttempts" },

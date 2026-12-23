@@ -193,6 +193,11 @@ function validInput(overrides: Partial<RegistrationInput> = {}): RegistrationInp
   };
 }
 
+/** 目前測試年度裡，姓名完全相同的報名有幾筆。 */
+async function countByName(name: string) {
+  return must(await admin.from("registrations").select("id").eq("conference_id", conferenceId!).eq("name", name)).length;
+}
+
 describe("送出報名", () => {
   it("資料齊全時報名成功，回傳存下的資料", async () => {
     const result = await submit(
@@ -232,13 +237,79 @@ describe("送出報名", () => {
     expect(results.map((result) => result.ok)).toEqual([true, true, true]);
   });
 
-  // 疑似重複由後台判斷處理（#24），前台不擋。
-  it("姓名、支會都和已有的報名相同時照樣報名成功", async () => {
+  // 同名但電話不同時，疑似重複由後台判斷處理（#24），前台不擋。
+  it("姓名、支會相同但電話不同時照樣報名成功", async () => {
     const first = await submit(validInput());
     const again = await submit(validInput({ phone: "0922-333-444" }));
-    const samePhone = await submit(validInput());
 
-    expect([first.ok, again.ok, samePhone.ok]).toEqual([true, true, true]);
+    expect([first.ok, again.ok]).toEqual([true, true]);
+  });
+
+  it("姓名和電話都和一筆有效報名相同時擋下，不新增", async () => {
+    const first = await submit(validInput());
+    const again = await submit(validInput({ wardId: taichungWardId, stakeId: stakeIds[1] }));
+
+    expect(first.ok).toBe(true);
+    expect(again).toEqual({ ok: false, errors: { form: "alreadyRegistered" } });
+    expect(await countByName("王小美")).toBe(1);
+  });
+
+  // 先檢查其他欄位，免得有人送錯場地、不留下報名就試出某個姓名與電話有沒有報名。
+  it("其他欄位有錯時先回報那個錯，不透露是否已經報名", async () => {
+    await submit(validInput());
+
+    expect(await submit(validInput({ venueId: crypto.randomUUID() }))).toEqual({
+      ok: false,
+      errors: { venue: "venueUnavailable" },
+    });
+  });
+
+  it("姓名的空白、英文大小寫、電話的寫法不同也算同一位", async () => {
+    await submit(validInput({ name: "Amy Lin", phone: "0912-345-678" }));
+
+    expect(await submit(validInput({ name: " amy  LIN", phone: "0912345678" }))).toEqual({
+      ok: false,
+      errors: { form: "alreadyRegistered" },
+    });
+    expect(await submit(validInput({ name: "AmyLin", phone: "（0912）345 678" }))).toEqual({
+      ok: false,
+      errors: { form: "alreadyRegistered" },
+    });
+  });
+
+  it("原本那筆取消後，可以用同樣的姓名和電話重新報名", async () => {
+    const first = await submit(validInput());
+    if (!first.ok) throw new Error("報名失敗");
+    must(
+      await admin
+        .from("registrations")
+        .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+        .eq("id", first.registration.id),
+    );
+
+    expect((await submit(validInput())).ok).toBe(true);
+  });
+
+  it("沒有電話的人同名照樣報名成功（各自拿到報名編號）", async () => {
+    const first = await submit(validInput({ phone: "", noPhone: true }));
+    const again = await submit(validInput({ phone: "", noPhone: true }));
+
+    expect([first.ok, again.ok]).toEqual([true, true]);
+  });
+
+  it("同一組姓名和電話同時送出，只有一筆成功", async () => {
+    await openRegistration();
+
+    const second = await submitWhileHolding(
+      (tx) => tx`
+        select id from public.submit_registration(
+          ${venueId}, ${taipeiStakeId}, ${xindianWardId}, '王小美', '0912345678', null, null, true, 'zh'
+        )`,
+      () => submit(validInput()),
+    );
+
+    expect(second).toEqual({ ok: false, errors: { form: "alreadyRegistered" } });
+    expect(await countByName("王小美")).toBe(1);
   });
 
   it("沒有電話的人拿到 6 碼報名編號", async () => {
@@ -2839,10 +2910,10 @@ describe("回應斷掉後重送", () => {
     expect(await registrationCount()).toBe(1);
   });
 
-  // 代報、「再幫一位報名」：每次送出各自有新的送出編號。
-  it("不同的送出編號照常各自新增，內容一樣也是", async () => {
+  // 代報、「再幫一位報名」：每次送出各自有新的送出編號。姓名和電話都相同的會被擋下（見「送出報名」），所以換一位。
+  it("不同的送出編號照常各自新增，同一支電話也是", async () => {
     const first = await submitWithKey(validInput(), crypto.randomUUID());
-    const second = await submitWithKey(validInput(), crypto.randomUUID());
+    const second = await submitWithKey(validInput({ name: "王媽媽" }), crypto.randomUUID());
 
     expect([first.ok, second.ok]).toEqual([true, true]);
     expect(first.ok && second.ok && first.registration.id !== second.registration.id).toBe(true);
